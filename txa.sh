@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# txAdmin from a shell: txa.sh <action> [parameter]
+#   actions: restart_res | start_res | stop_res | ensure_res | refresh_res | admin_broadcast | kick_all ...
+#   server_restart | server_stop | server_start: the whole FXServer (txAdmin controls; maps need it to load properly)
+# Login from ~/.claude/txadmin.local (line 1 user, line 2 password; never in this repo). TXA_URL overrides the panel.
+# The session (cookie jar + CSRF token) is kept in ~/.claude/txadmin.session.* and reused: txAdmin blocks logins for
+# 15 minutes after a handful in a row, so logging in per call locked us out mid-install. A dead session logs in again.
+set -euo pipefail
+URL="${TXA_URL:-http://localhost:40120}"
+CRED="$HOME/.claude/txadmin.local"
+JAR="$HOME/.claude/txadmin.session.jar"; TOK="$HOME/.claude/txadmin.session.csrf"
+
+login() {
+  local U P LOGIN
+  U="$(sed -n 1p "$CRED" | tr -d '\r')"; P="$(sed -n 2p "$CRED" | tr -d '\r')"
+  LOGIN="$(curl -s -c "$JAR" -H 'Content-Type: application/json' \
+    --data-binary "$(printf '{"username":"%s","password":"%s"}' "$U" "$P")" "$URL/auth/password")"
+  printf '%s' "$LOGIN" | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p' > "$TOK"
+  [ -s "$TOK" ] || { rm -f "$TOK"; echo "txAdmin login failed: $LOGIN" >&2; exit 1; }
+}
+
+case "$1" in
+  server_*) BODY="$(printf '{"action":"%s"}' "${1#server_}")"; EP=controls ;;
+  *) BODY="$(printf '{"action":"%s","parameter":"%s"}' "$1" "${2:-}")"; EP=commands ;;
+esac
+send() {
+  curl -s -w '\n%{http_code}' -b "$JAR" -H 'Content-Type: application/json' -H "x-txadmin-csrftoken: $(cat "$TOK")" \
+    --data-binary "$BODY" "$URL/fxserver/$EP"
+}
+[ -s "$TOK" ] && [ -s "$JAR" ] || login
+OUT="$(send)"
+if [ "${OUT##*$'\n'}" != 200 ] || printf '%s' "${OUT%$'\n'*}" | grep -qiE '"logout"|csrf|unauthori[sz]ed|not logged'; then
+  login
+  OUT="$(send)"
+fi
+printf '%s\n' "${OUT%$'\n'*}"

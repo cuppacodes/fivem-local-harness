@@ -1,0 +1,89 @@
+---
+name: fivem-local-harness
+description: Drive a local FiveM client (GTA V Enhanced, Windows) and a local txAdmin dev server from the shell, so an agent can test in-game changes itself - screenshots of the real screen (NUI included), key presses, clicks and camera turns into the game, OCR clicks in the FiveM launcher, txAdmin resource and server control, a restart that refuses while anyone is on or joining, and one command that quits, restarts resources, relaunches, joins and spawns. Use when a change needs checking in game on this PC, when told to test it yourself, or before restarting resources on a local dev server.
+---
+
+# FiveM local harness
+
+Windows only (PowerShell + Git Bash). The game is FiveM for GTA V Enhanced; the server is a local FXServer under
+txAdmin. Scripts are in this folder (`<HARNESS>`). Run the `.sh` scripts from Git Bash, `game.ps1` with
+`powershell -NoProfile -ExecutionPolicy Bypass -File <HARNESS>/game.ps1 <cmd>` (or through `cycle.sh`).
+
+Everything here is OS-level: it takes over the PC's screen, keyboard and mouse. Tell the person first ("hands off
+the PC for a few minutes"); never run it while they are playing.
+
+## Setup
+
+| What | Where | Default |
+|---|---|---|
+| txAdmin login | `~/.claude/txadmin.local`: line 1 user, line 2 password | Required for `txa.sh`. Never commit it. |
+| Server log | `FX_LOG` | `<git repo of the current folder>/../default/logs/fxserver.log` (server data inside txData, profile `default`); set it otherwise. `SERVER_REPO` overrides the repo. |
+| txAdmin URL | `TXA_URL` | `http://localhost:40120` |
+| FiveM | `FIVEM_EXE` | `%LOCALAPPDATA%\FiveM for GTAV Enhanced\FiveM.exe` (not `%LOCALAPPDATA%\FiveM`, which is legacy GTA V) |
+| Game server | — | `127.0.0.1:30120` (players.json) |
+
+txAdmin sessions are cached in `~/.claude/txadmin.session.*` and reused: txAdmin locks logins for 15 minutes after a
+handful in a row, so logging in per call locks you out mid-install.
+
+## The lock: several agents, one game
+
+Before driving the game: `export HARNESS_OWNER=<your session name>`, then `bash lock.sh acquire $HARNESS_OWNER 30`
+(exit 3 = someone else holds it; `lock.sh status` says who and until when: message that session instead of waiting
+it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse while another owner holds it.
+`lock.sh release $HARNESS_OWNER` when done. Player ids aren't fixed: read them from
+`curl -s 127.0.0.1:30120/players.json`.
+
+## Scripts
+
+| script | what |
+|---|---|
+| `game.ps1 shot <out.png> [maxW]` | the game window as a PNG (brings the game to the front first). Includes NUI, which in-game screenshot exports usually leave out. maxW 1280 keeps reads cheap. |
+| `game.ps1 key <F3/Escape/T/...> [holdMs]` | one key, scancode SendInput. Refuses if the game can't be brought to the front: no stray typing into other windows. |
+| `game.ps1 type <text>` / `click <x> <y> [right]` / `move <x> <y>` | x, y ≤ 1 are fractions of the window (0.5 0.5 = middle). `type` sends letters, digits, space and `/ . - ,`: chat is `key T`, `type /tp 231.3 362.6 105`, `key Enter`. |
+| `game.ps1 look <dx> [dy]` | turn the camera with relative mouse moves (about 1000 = 62° at default sensitivity; + is right / down). The camera keeps its heading across teleports, and W walks where it faces. |
+| `game.ps1 lshot <out>` / `lclick <x> <y>` | the FiveM launcher window (server browser) instead of the game. |
+| `game.ps1 ltext` / `lclicktext <text>` | the launcher's text lines with their centres (Windows' built-in OCR) / click the line reading `<text>`, throwing if it isn't there. Press launcher buttons this way, never by fixed coordinates. |
+| `game.ps1 pixel <x> <y>` | `r g b` at that point of the game window: tells screens apart cheaply. |
+| `game.ps1 launch` / `quit` / `quitall` / `running` / `focus` | start FiveM / end the game (launcher stays) / end both / is it up / bring it to the front. |
+| `cycle.sh <resource...>` | quit the game, wait for players.json to be empty, `ensure` each resource via txAdmin, close a crash dialog if up, click "Connect to localhost on LAN" (by OCR), wait for the join, press the character screen's Play and the spawn selector's Spawn until the log says `Player loaded:`, then stay 25 s: exit 2 if the client crashed. `SERVER_RESTART=1` restarts the whole server instead. ~3 min. |
+| `txa.sh <action> [param]` | txAdmin API: `restart_res` / `start_res` / `stop_res` / `ensure_res` / `refresh_res` / `admin_broadcast` …, and `server_restart` / `server_stop` / `server_start`. |
+| `safe_restart.sh <resource...>` | restarts each only if players.json is `[]` **and** the log has no `Player connected` in the last 10 min newer than the last leave (players.json leaves out clients still loading). Checks right before each restart, so run it after a long install. Exit 3 = someone is on or joining. Refreshes first. |
+| `lock.sh acquire <owner> [min]` / `release <owner>` / `status` / `check <owner>` | the lock (`~/.claude/fivem-harness.lock`: owner, expiry); an expired lock is free. |
+
+## Restarting resources
+
+- **Always refresh before restart:** a restart alone keeps the old fxmanifest `files {}` list while clients read the
+  new manifest, and new data files fail (`Unknown file in resource X` / `Failed to load data file`).
+- **Streamed world assets (MLOs, maps, ydr / ytyp / ycd / ytd) and core framework resources:** restarting them with a
+  player on can crash the game. Use `safe_restart.sh`, or `cycle.sh` when a client must reload them. Never a
+  players.json check followed by a slow step and then `txa.sh restart_res`.
+- **Maps** (`this_is_a_map`, ITYP / interior proxy data files) can need a full server restart: `SERVER_RESTART=1`.
+- **Vehicles with their own audio** (AUDIO_GAMEDATA / SOUNDDATA / WAVEPACK): spawning one after a live restart has
+  crashed the client; after a fresh join it was fine. Tell players to reconnect before spawning it.
+- Your server's own rules (which resources restart live) belong in your project's instructions.
+
+## Gotchas learned the hard way
+
+- The Enhanced launcher takes no arguments: `FiveM.exe fivem://connect/...` exits at once (code 2, "Failed to parse
+  arguments"). Join from the server browser, and **only** the local server ("Connect to localhost on LAN"), pressed
+  by its words (`lclicktext`). The list around it holds other public servers' Connect buttons and the layout moves
+  between builds: a fixed-coordinate click can join someone else's server.
+- After a game crash the launcher shows "Connection failed / The game has crashed ... Close": click Close and join
+  again; FiveM itself need not restart.
+- `cycle.sh`'s Play / Spawn positions fit a character screen with a white PLAY pill at about 0.102 0.858 (and a Delete
+  button right under it, so it only clicks when `pixel` there is white) and a spawn selector with a white SPAWN HERE
+  pill at about 0.115 0.889, measured on 16:9. For another character screen or aspect ratio, check with `shot` and set
+  `PLAY_XY` / `PLAY_PX` / `SPAWN_XY` / `SPAWN_PX` (and `SPAWN_AT_XY` to pick a spawn option first).
+- The game's window is GTA5_Enhanced.exe's "Grand Theft Auto V", not the launcher. `game.ps1` is DPI-aware, so
+  Windows display scaling doesn't throw clicks off.
+- The server log is written a few seconds late: poll for the line, don't sleep.
+- Audio add-ons always log `references data file 'x.dat' ... that does not exist` on the server: harmless (the client
+  maps `x.dat` to `x.dat151.rel` / `x.dat54.rel`).
+- Client logs: `%APPDATA%\FiveM for GTAV Enhanced\logs\fivem-for-gtav-enhanced.log-*.log`; crash dumps in
+  `%APPDATA%\FiveM for GTAV Enhanced\gta5enhanced\crashes\`.
+- Keys go to a NUI page while it has focus: game key mappings don't fire then.
+- `cycle.sh` can stop at "stuck: the FiveM launcher" when the launch right after the quit fails: run it again with no
+  resources (it then only joins). If someone restarts the whole server while it joins, it ends "stuck: character
+  screen": wait for the boot and run it again.
+- Other people or agents may restart things on the same server: before blaming your change for a crash, read the
+  log's `restart "x"` lines and `Player saved and removed ... (reason: Client crashed)` times.
