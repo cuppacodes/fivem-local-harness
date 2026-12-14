@@ -33,6 +33,10 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 `lock.sh release $HARNESS_OWNER` when done. Player ids aren't fixed: read them from
 `curl -s 127.0.0.1:30120/players.json`.
 
+When the in-game check is finished and this session has no further test queued, run `game.ps1 quitall`.
+The client is what burns the GPU. Leave FiveM and GTA running only while the next check will use them.
+The txAdmin server can stay up.
+
 ## Scripts
 
 | script | what |
