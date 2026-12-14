@@ -40,6 +40,7 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 | `game.ps1 shot <out.png> [maxW]` | the game window as a PNG (brings the game to the front first). Includes NUI, which in-game screenshot exports usually leave out. maxW 1280 keeps reads cheap. |
 | `game.ps1 key <F3/Escape/T/...> [holdMs]` | one key, scancode SendInput. Refuses if the game can't be brought to the front: no stray typing into other windows. |
 | `game.ps1 type <text>` / `click <x> <y> [right]` / `move <x> <y>` | x, y ≤ 1 are fractions of the window (0.5 0.5 = middle). `type` sends letters, digits, space and `/ . - ,`: chat is `key T`, `type /tp 231.3 362.6 105`, `key Enter`. |
+| `game.ps1 wheel <n>` | mouse wheel notches (+ up, - down), e.g. a framework's "scroll up: start engine". |
 | `game.ps1 look <dx> [dy]` | turn the camera with relative mouse moves (about 1000 = 62° at default sensitivity; + is right / down). The camera keeps its heading across teleports, and W walks where it faces. |
 | `game.ps1 lshot <out>` / `lclick <x> <y>` | the FiveM launcher window (server browser) instead of the game. |
 | `game.ps1 ltext` / `lclicktext <text>` | the launcher's text lines with their centres (Windows' built-in OCR) / click the line reading `<text>`, throwing if it isn't there. Press launcher buttons this way, never by fixed coordinates. |
@@ -92,6 +93,8 @@ anything a script spawns (population type mission) are kept, so `/car`, test NPC
   `PLAY_XY` / `PLAY_PX` / `SPAWN_XY` / `SPAWN_PX` (and `SPAWN_AT_XY` to pick a spawn option first).
 - The game's window is GTA5_Enhanced.exe's "Grand Theft Auto V", not the launcher. `game.ps1` is DPI-aware, so
   Windows display scaling doesn't throw clicks off.
+- Git Bash rewrites an argument that starts with `/` into a Windows path: `game.ps1 type /tp 1 2 3` types
+  `C:/Program Files/Git/tp 1 2 3` into chat. `export MSYS_NO_PATHCONV=1` before typing slash commands.
 - The server log is written a few seconds late: poll for the line, don't sleep.
 - Audio add-ons always log `references data file 'x.dat' ... that does not exist` on the server: harmless (the client
   maps `x.dat` to `x.dat151.rel` / `x.dat54.rel`).
