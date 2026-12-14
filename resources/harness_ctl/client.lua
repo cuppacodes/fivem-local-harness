@@ -24,6 +24,7 @@ local function loadModel(m)
     return HasModelLoaded(hash) and hash or nil
 end
 
+local lastAnim = nil     -- { dict, name } of the last `anim`
 local function keep(e) spawned[#spawned + 1] = e; return e end
 
 -- a point in front of the player (local y), for spawns
@@ -200,7 +201,41 @@ def('anim', 'dict name [flag=1] [ms=-1]: play an animation on the player', funct
     while not HasAnimDictLoaded(a[1]) and GetGameTimer() < t do Wait(0) end
     if not HasAnimDictLoaded(a[1]) then return 'anim dict not found: ' .. a[1] end
     TaskPlayAnim(PlayerPedId(), a[1], a[2], 8.0, -8.0, math.floor(n(a[4], -1)), math.floor(n(a[3], 1)), 0.0, false, false, false)
+    lastAnim = { a[1], a[2] }
     return 'playing'
+end)
+
+-- The clip to scrub: the one given as dict name, else the last one `anim` played.
+local function target(a, i)
+    if a[i] and a[i + 1] then return a[i], a[i + 1] end
+    if lastAnim then return lastAnim[1], lastAnim[2] end
+end
+
+def('animt', 'phase [dict name]: freeze the clip at phase 0..1 (a scrub bar: step it, `shot` each step)', function(a)
+    local dict, name = target(a, 2)
+    if not (n(a[1]) and dict) then return 'usage: animt phase [dict name] (play one with `anim` first)' end
+    local ped = PlayerPedId()
+    if not IsEntityPlayingAnim(ped, dict, name, 3) then return dict .. ' / ' .. name .. ' is not playing' end
+    SetEntityAnimSpeed(ped, dict, name, 0.0)
+    SetEntityAnimCurrentTime(ped, dict, name, math.max(0.0, math.min(1.0, n(a[1]) + 0.0)))
+    return ('frozen at %.3f'):format(GetEntityAnimCurrentTime(ped, dict, name))
+end)
+
+def('animspeed', 'x [dict name]: playback speed of the clip (1 normal, 0.2 slow, 0 frozen)', function(a)
+    local dict, name = target(a, 2)
+    if not (n(a[1]) and dict) then return 'usage: animspeed x [dict name]' end
+    SetEntityAnimSpeed(PlayerPedId(), dict, name, n(a[1]) + 0.0)
+    return 'speed ' .. a[1]
+end)
+
+def('animinfo', '[dict name]: is it playing, its phase and length', function(a)
+    local dict, name = target(a, 1)
+    if not dict then return 'usage: animinfo [dict name]' end
+    local ped = PlayerPedId()
+    local playing = IsEntityPlayingAnim(ped, dict, name, 3)
+    return json.encode({ clip = dict .. ' / ' .. name, playing = playing,
+        phase = playing and r2(GetEntityAnimCurrentTime(ped, dict, name)) or nil,
+        ms = playing and math.floor(GetEntityAnimTotalTime(ped, dict, name)) or nil })
 end)
 
 def('walk', 'x y z [speed=1]: walk to a point (2 jog, 3 sprint)', function(a)

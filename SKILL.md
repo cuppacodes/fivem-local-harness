@@ -47,6 +47,7 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 | `game.ps1 pixel <x> <y>` | `r g b` at that point of the game window: tells screens apart cheaply. |
 | `game.ps1 launch` / `quit` / `quitall` / `running` / `focus` | start FiveM / end the game (launcher stays) / end both / is it up / bring it to the front. |
 | `cycle.sh <resource...>` | quit the game, wait for players.json to be empty, `ensure` each resource via txAdmin, close a crash dialog if up, click "Connect to localhost on LAN" (by OCR), wait for the join, press the character screen's Play and the spawn selector's Spawn until the log says `Player loaded:`, then stay 25 s: exit 2 if the client crashed. `SERVER_RESTART=1` restarts the whole server instead. ~3 min. |
+| `film.sh <outdir> <steps> '<cmd with @T@>' [maxW] [cols]` | a filmstrip: for t = 0..1 in `steps` runs the command with `@T@` = t (`bash $HARN/ctl.sh animt @T@`, or the project's own scrub), takes a screenshot, and joins them into `<outdir>/sheet.png` (`sheet.py`, needs Pillow) with t on each frame. Run from the server repo; set the camera first (`ctl.sh cam orbit ...`). 8 steps = 15 s. Seeing an animation frame by frame is how to judge it. |
 | `quiet.sh on` / `off` | no ambient traffic or peds on the local server (below). `cycle.sh` runs `on` by default. |
 | `ctl.sh [id] <command...>` / `on` / `off` | drive the player and the world from the shell (below). `cycle.sh` runs `on`. |
 | `txa.sh <action> [param]` | txAdmin API: `restart_res` / `start_res` / `stop_res` / `ensure_res` / `refresh_res` / `admin_broadcast` …, and `server_restart` / `server_stop` / `server_start`. |
@@ -82,6 +83,7 @@ since `players.json` can show `0` for a player whose real id is 1). `ctl.sh help
 | `cam orbit dist angle height [look] [fov]` | a scripted camera that follows the player: angle 0 front, 90 right, 180 back; `look` = a height or `lhand rhand head chest`. Hand close-ups for animation and prop work. `cam pos` / `point` / `fov` for a fixed shot, `cam off` back to gameplay. |
 | `veh model [in]` / `npc model [freeze]` / `obj model` / `clear` | spawn a car, ped or object ahead of the player; `clear` deletes what this resource spawned. |
 | `anim dict name [flag] [ms]` / `walk x y z [speed]` / `stop` | play an animation, walk to a point, clear tasks. |
+| `animt phase [dict name]` / `animspeed x [dict name]` / `animinfo [dict name]` | a scrub bar for any clip (default: the last one `anim` played): freeze it at phase 0..1, change its speed (0.2 slow, 0 frozen), or read its phase and length. `SetEntityAnimSpeed` + `SetEntityAnimCurrentTime`. A resource that restarts or ends its own clip (a phone, an emote script) needs its own scrub. |
 | `god` `freeze` `invis` `heal` `hud` `fade` | keep the player alive, still, hidden; clean screenshots (`hud off` hides the game's HUD only, not a framework's own NUI HUD). |
 | `lua <code>` | any Lua in the game; an expression returns its value (`lua GetEntityModel(PlayerPedId())`). The escape hatch for what has no command. |
 | `players` / `bag <key>` | server side: who is on; the player's state bag value as JSON (`ctl.sh 2 bag whip_phone:hand`). |
