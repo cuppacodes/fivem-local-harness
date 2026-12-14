@@ -61,17 +61,17 @@ The txAdmin server can stay up.
 ## Quiet world while testing
 
 Tests run with **no ambient traffic or peds** unless the test is about them: stray cars and pedestrians wander into
-shots, block spawns and change what a screenshot shows. `quiet.sh on` (and `cycle.sh`, unless `QUIET=0`) starts the
-`harness_quiet` server resource: it deletes ambient (random) peds and vehicles as they are created and clears the
-ones already out, using OneSync's `entityCreating` event and `GetEntityPopulationType` (types 1–5). Players and
-anything a script spawns (population type mission) are kept, so `/car`, test NPCs and resource-spawned peds still work.
+shots, block spawns and change what a screenshot shows. `quiet.sh on` (and `cycle.sh`, unless `QUIET=0`) starts
+`harness_quiet` on the client. Each frame it sets the ped and vehicle density multipliers to 0 and the population
+budgets to 0, so the game does not generate ambient traffic or peds. Cars and peds already out are left alone.
+`/car`, test NPCs and resource-spawned peds are not population spawns, so they still appear.
 
 - Use `QUIET=0 cycle.sh ...` (or `quiet.sh off`) when the test is about traffic, ambient peds, density settings,
   scenario peds or police dispatch.
 - It is copied into `<server repo>/resources/[harness]/` and listed in `.git/info/exclude`, so it never shows up in
   `git status` or a commit. It is never in `server.cfg`: a server restart turns it off. `cycle.sh` turns it back on.
-- Server-only with no streamed assets, so starting or stopping it with players on is safe. Take the lock first if
-  someone else may be driving the game.
+- No streamed assets. `quiet.sh on` replaces the copied resource, so an older copy that deleted cars is removed.
+  Take the lock first if someone else may be driving the game.
 
 ## Driving the player and the world: `ctl.sh`
 
