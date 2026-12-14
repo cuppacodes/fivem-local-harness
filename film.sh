@@ -16,4 +16,4 @@ for ((i = 0; i < steps; i++)); do
   sleep 0.6
   powershell -NoProfile -File "$(cygpath -w "$here/game.ps1")" shot "$(cygpath -w "$out")/f_$(printf %02d "$i")_$t.png" "$width" > /dev/null
 done
-python -I "$here/sheet.py" "$out" "$cols"
+python -I "$(cygpath -m "$here")/sheet.py" "$out" "$cols"
