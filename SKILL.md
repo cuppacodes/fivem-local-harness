@@ -1,6 +1,6 @@
 ---
 name: fivem-local-harness
-description: Drive a local FiveM client (GTA V Enhanced, Windows) and a local txAdmin dev server from the shell, so an agent can test in-game changes itself - screenshots of the real screen (NUI included), key presses, clicks and camera turns into the game, OCR clicks in the FiveM launcher, txAdmin resource and server control, a restart that refuses while anyone is on or joining, and one command that quits, restarts resources, relaunches, joins and spawns. Use when a change needs checking in game on this PC, when told to test it yourself, or before restarting resources on a local dev server.
+description: Drive a local FiveM client (GTA V Enhanced, Windows) and a local txAdmin dev server from the shell, so an agent can test in-game changes itself - screenshots of the real screen (NUI included), key presses, clicks and camera turns into the game, OCR clicks in the FiveM launcher, player and world control (teleport, time, weather, scripted cameras, spawns, animations, read position), txAdmin resource and server control, a restart that refuses while anyone is on or joining, and one command that quits, restarts resources, relaunches, joins and spawns. Use when a change needs checking in game on this PC, when told to test it yourself, or before restarting resources on a local dev server.
 ---
 
 # FiveM local harness
@@ -16,7 +16,7 @@ the PC for a few minutes"); never run it while they are playing.
 
 | What | Where | Default |
 |---|---|---|
-| txAdmin login | `~/.claude/txadmin.local`: line 1 user, line 2 password | Required for `txa.sh`. Never commit it. |
+| txAdmin login | `$TXA_CRED_DIR/txadmin.local` (default `~/.claude`): line 1 user, line 2 password | Required for `txa.sh`. Never commit it. Set `TXA_CRED_DIR` to keep the login and the session files on an encrypted volume. |
 | Server log | `FX_LOG` | `<git repo of the current folder>/../default/logs/fxserver.log` (server data inside txData, profile `default`); set it otherwise. `SERVER_REPO` overrides the repo. |
 | txAdmin URL | `TXA_URL` | `http://localhost:40120` |
 | FiveM | `FIVEM_EXE` | `%LOCALAPPDATA%\FiveM for GTAV Enhanced\FiveM.exe` (not `%LOCALAPPDATA%\FiveM`, which is legacy GTA V) |
@@ -48,6 +48,7 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 | `game.ps1 launch` / `quit` / `quitall` / `running` / `focus` | start FiveM / end the game (launcher stays) / end both / is it up / bring it to the front. |
 | `cycle.sh <resource...>` | quit the game, wait for players.json to be empty, `ensure` each resource via txAdmin, close a crash dialog if up, click "Connect to localhost on LAN" (by OCR), wait for the join, press the character screen's Play and the spawn selector's Spawn until the log says `Player loaded:`, then stay 25 s: exit 2 if the client crashed. `SERVER_RESTART=1` restarts the whole server instead. ~3 min. |
 | `quiet.sh on` / `off` | no ambient traffic or peds on the local server (below). `cycle.sh` runs `on` by default. |
+| `ctl.sh [id] <command...>` / `on` / `off` | drive the player and the world from the shell (below). `cycle.sh` runs `on`. |
 | `txa.sh <action> [param]` | txAdmin API: `restart_res` / `start_res` / `stop_res` / `ensure_res` / `refresh_res` / `admin_broadcast` …, and `server_restart` / `server_stop` / `server_start`. |
 | `safe_restart.sh <resource...>` | restarts each only if players.json is `[]` **and** the log has no `Player connected` in the last 10 min newer than the last leave (players.json leaves out clients still loading). Checks right before each restart, so run it after a long install. Exit 3 = someone is on or joining. Refreshes first. |
 | `lock.sh acquire <owner> [min]` / `release <owner>` / `status` / `check <owner>` | the lock (`~/.claude/fivem-harness.lock`: owner, expiry); an expired lock is free. |
@@ -66,6 +67,29 @@ anything a script spawns (population type mission) are kept, so `/car`, test NPC
   `git status` or a commit. It is never in `server.cfg`: a server restart turns it off. `cycle.sh` turns it back on.
 - Server-only with no streamed assets, so starting or stopping it with players on is safe. Take the lock first if
   someone else may be driving the game.
+
+## Driving the player and the world: `ctl.sh`
+
+`ctl.sh on` (and `cycle.sh`) starts the `harness_ctl` server + client resource; `ctl.sh [id] <command...>` then runs a
+command in that player's game and prints the reply (the id defaults to the one player; read it from `ctl.sh players`,
+since `players.json` can show `0` for a player whose real id is 1). `ctl.sh help` lists all of them:
+
+| command | what |
+|---|---|
+| `where` | JSON: position, heading, speed, vehicle, interior, camera, clock, locks. Use it instead of reading the screen. |
+| `tp x y z [h]` / `tpg x y [h]` | teleport as is / onto the ground (waits for the map to stream in; use this one). |
+| `time h [m]` / `weather NAME` | lock the clock / the weather (`off` frees it). Re-applied twice a second, so other resources' sync can't undo it. |
+| `cam orbit dist angle height [look] [fov]` | a scripted camera that follows the player: angle 0 front, 90 right, 180 back; `look` = a height or `lhand rhand head chest`. Hand close-ups for animation and prop work. `cam pos` / `point` / `fov` for a fixed shot, `cam off` back to gameplay. |
+| `veh model [in]` / `npc model [freeze]` / `obj model` / `clear` | spawn a car, ped or object ahead of the player; `clear` deletes what this resource spawned. |
+| `anim dict name [flag] [ms]` / `walk x y z [speed]` / `stop` | play an animation, walk to a point, clear tasks. |
+| `god` `freeze` `invis` `heal` `hud` `fade` | keep the player alive, still, hidden; clean screenshots (`hud off` hides the game's HUD only, not a framework's own NUI HUD). |
+| `lua <code>` | any Lua in the game; an expression returns its value (`lua GetEntityModel(PlayerPedId())`). The escape hatch for what has no command. |
+| `players` / `bag <id> <key>` | server side: who is on; a player's state bag value as JSON. |
+
+- Localhost and a per-start token only (`resources/[harness]/harness_ctl/.token`); it needs the harness lock like
+  `game.ps1` input does. Like `harness_quiet` it is copied into `[harness]/`, kept out of git, and never in `server.cfg`.
+- It is a raw `lua` hatch on your own game: don't leave it running on a server other people join.
+- A scripted camera from your own test (a phone's prop camera) and `cam orbit` fight each other: `cam off` first.
 
 ## Restarting resources
 

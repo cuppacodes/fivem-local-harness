@@ -1,0 +1,5 @@
+fx_version 'cerulean'
+game 'gta5'
+description 'fivem-local-harness: drive the local player and the world while testing (teleport, time, weather, cameras, spawns, anims). Started by ctl.sh, never in server.cfg.'
+server_script 'server.lua'
+client_script 'client.lua'

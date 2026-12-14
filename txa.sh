@@ -2,16 +2,18 @@
 # txAdmin from a shell: txa.sh <action> [parameter]
 #   actions: restart_res | start_res | stop_res | ensure_res | refresh_res | admin_broadcast | kick_all ...
 #   server_restart | server_stop | server_start: the whole FXServer (txAdmin controls; maps need it to load properly)
-# Login from ~/.claude/txadmin.local (line 1 user, line 2 password; never in this repo). TXA_URL overrides the panel.
-# The session (cookie jar + CSRF token) is kept in ~/.claude/txadmin.session.* and reused: txAdmin blocks logins for
+# Login from $TXA_CRED_DIR/txadmin.local (default ~/.claude; line 1 user, line 2 password; never in this repo). TXA_URL overrides the panel.
+# The session (cookie jar + CSRF token) is kept in $TXA_CRED_DIR/txadmin.session.* and reused: txAdmin blocks logins for
 # 15 minutes after a handful in a row, so logging in per call locked us out mid-install. A dead session logs in again.
 set -euo pipefail
 URL="${TXA_URL:-http://localhost:40120}"
-CRED="$HOME/.claude/txadmin.local"
-JAR="$HOME/.claude/txadmin.session.jar"; TOK="$HOME/.claude/txadmin.session.csrf"
+CRED_DIR="${TXA_CRED_DIR:-$HOME/.claude}"   # where the login and the session live (a mounted encrypted volume, say)
+CRED="$CRED_DIR/txadmin.local"
+JAR="$CRED_DIR/txadmin.session.jar"; TOK="$CRED_DIR/txadmin.session.csrf"
 
 login() {
   local U P LOGIN
+  [ -r "$CRED" ] || { echo "no txAdmin login at $CRED (mount the secrets volume, or set TXA_CRED_DIR)" >&2; exit 1; }
   U="$(sed -n 1p "$CRED" | tr -d '\r')"; P="$(sed -n 2p "$CRED" | tr -d '\r')"
   LOGIN="$(curl -s -c "$JAR" -H 'Content-Type: application/json' \
     --data-binary "$(printf '{"username":"%s","password":"%s"}' "$U" "$P")" "$URL/auth/password")"
