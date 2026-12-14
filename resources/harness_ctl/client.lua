@@ -1,7 +1,8 @@
 -- Commands run in the player's game; each takes (args, raw line) and returns a reply string. server.lua sends them.
 local C, USAGE = {}, {}
 local spawned = {}            -- entities made here; `clear` deletes them
-local clock, weather          -- locks, reapplied twice a second because other resources sync both
+local clock, weather          -- the locks: { h, m } and a weather name
+local viaLayer = false        -- they are held as a whip_core time/weather layer (else natives, re-applied below)
 local cam, camMode, orbit     -- scripted camera: nil | 'fixed' | 'orbit'
 local hudOff = false
 
@@ -33,7 +34,13 @@ local function stopCam()
     cam, camMode = nil, nil
 end
 
-def('help', '', function() table.sort(USAGE); return table.concat(USAGE, '\n') end)
+def('help', '', function()
+    table.sort(USAGE)
+    return table.concat(USAGE, '\n') .. '\n-- run on the server:\n' ..
+        'players  who is on\nbag      <key>: the player\'s state bag value\ndev      on|off: WHIP developer mode (needed by screen, press)\n' ..
+        'me       the character: charId, name, cash, health, job\ngive     <item> [n]: WHIP AddItem\nrevive   WHIP RevivePlayer\n' ..
+        'serrors  [n]: the server\'s error log (errors is the game\'s)\nexec     <console command>: as the server console (whip_giveitem, whip_players ...)'
+end)
 
 def('where', 'position, heading, vehicle, interior, camera, clock, locks', function()
     local p = PlayerPedId()
@@ -87,18 +94,48 @@ def('face', 'x y: turn to look at a point', function(a)
     return 'ok'
 end)
 
+-- Time and weather. With whip_core running, its own clock re-applies the time every second, so a native override
+-- fights it and the sky flashes between the two. Hold ours as a whip_core layer instead (it wins by priority and
+-- nothing flickers); without whip_core, set the natives and re-apply them (the thread below).
+local LAYER = 'harness_ctl'
+
+-- push `clock` / `weather` to the world; returns true or false, why
+local function applyWorld()
+    local whip = GetResourceState('whip_core') == 'started'
+    if clock or weather then
+        if whip then
+            local ok, why = exports.whip_core:SetWeatherLayer(LAYER, {
+                priority = 1000, hour = clock and clock.h, minute = clock and clock.m, frozen = clock and true or nil, weather = weather })
+            if not ok then return false, why end
+            viaLayer = true
+        else
+            viaLayer = false
+            if clock then NetworkOverrideClockTime(clock.h, clock.m, 0) end
+            if weather then SetOverrideWeather(weather) end
+        end
+    else
+        if viaLayer and whip then exports.whip_core:ClearWeatherLayer(LAYER) end
+        if not viaLayer then NetworkClearClockTimeOverride(); ClearOverrideWeather(); ClearWeatherTypePersist() end
+        viaLayer = false
+    end
+    return true
+end
+
 def('time', 'h [m] | off: lock the clock', function(a)
-    if a[1] == 'off' then clock = nil; NetworkClearClockTimeOverride(); return 'clock: free' end
-    clock = { h = math.floor(n(a[1], 12)) % 24, m = math.floor(n(a[2], 0)) % 60 }
-    NetworkOverrideClockTime(clock.h, clock.m, 0)
-    return ('clock locked at %02d:%02d'):format(clock.h, clock.m)
+    local was = clock
+    if a[1] == 'off' then clock = nil
+    else clock = { h = math.floor(n(a[1], 12)) % 24, m = math.floor(n(a[2], 0)) % 60 } end
+    local ok, why = applyWorld()
+    if not ok then clock = was; return 'refused: ' .. tostring(why) end
+    return clock and ('clock locked at %02d:%02d'):format(clock.h, clock.m) or 'clock: free'
 end)
 
 def('weather', 'NAME | off: lock the weather (CLEAR, EXTRASUNNY, RAIN, THUNDER, FOGGY, SNOW, XMAS ...)', function(a)
-    if not a[1] or a[1] == 'off' then weather = nil; ClearOverrideWeather(); ClearWeatherTypePersist(); return 'weather: free' end
-    weather = a[1]:upper()
-    SetOverrideWeather(weather)
-    return 'weather locked: ' .. weather
+    local was = weather
+    if not a[1] or a[1] == 'off' then weather = nil else weather = a[1]:upper() end
+    local ok, why = applyWorld()
+    if not ok then weather = was; return 'refused: ' .. tostring(why) end
+    return weather and ('weather locked: ' .. weather) or 'weather: free'
 end)
 
 def('god', 'on|off: invincible', function(a)
@@ -214,6 +251,49 @@ def('lua', 'code: run Lua in the game (an expression returns its value); needs t
     return tostring(r)
 end)
 
+-- ---------------------------------------------------------------- WHIP's own client tools (the fivem-whip skill)
+-- Each whip_core export answers `result` or `false, why`; ReadScreen / PressScreen need developer mode (`ctl.sh dev on`).
+def('cmd', 'chat command: run it as the player, as if typed in chat (/car adder, /time 13, /tp 1 2 3, /e wave ...)', function(_, raw)
+    local line = raw:match('^%S+%s+(.*)$')
+    if not line then return 'usage: cmd <command without the slash>' end
+    ExecuteCommand((line:gsub('^/', '')))
+    return 'ran: ' .. line
+end)
+
+def('screen', '[controls]: what whip_core\'s screens and every page-tools page show: text lines (and clickable controls)', function(a)
+    local r, why = exports.whip_core:ReadScreen({ text = true, controls = a[1] == 'controls' })
+    if not r then return 'refused: ' .. tostring(why) end
+    local out = { 'view: ' .. json.encode(r.view), 'focus: ' .. tostring(r.focus) }
+    for _, t in ipairs(r.text or {}) do out[#out + 1] = tostring(t) end
+    for _, c in ipairs(r.controls or {}) do
+        out[#out + 1] = ('[%s] %s (%s)%s'):format(tostring(c.id), tostring(c.label or c.words), tostring(c.kind), c.near and (' near ' .. c.near) or '')
+    end
+    return table.concat(out, '\n')
+end)
+
+def('press', 'words [:: choice]: press the control with those words, as a mouse would (read `screen controls` first)', function(_, raw)
+    local words = raw:match('^%S+%s+(.*)$')
+    if not words then return 'usage: press <words> [:: choice]' end
+    local target, choose = words:match('^(.-)%s*::%s*(.-)$')
+    local r, why = exports.whip_core:PressScreen(target or words, choose and { choose = choose } or nil)
+    if not r then return 'refused: ' .. tostring(why) end
+    return json.encode(r)
+end)
+
+def('errors', '[n]: whip_core\'s client error log, the last n (default 10)', function(a)
+    local log, why = exports.whip_core:GetErrorLog({ max = math.floor(n(a[1], 10)) })
+    if not log then return 'refused: ' .. tostring(why) end
+    local out = {}
+    for _, e in ipairs(log.entries or {}) do out[#out + 1] = ('[%s] %s %s%s'):format(e.resource, e.kind, e.text, e.count > 1 and (' x' .. e.count) or '') end
+    return #out > 0 and table.concat(out, '\n') or '(no client errors)'
+end)
+
+def('fps', '[seconds=3]: frame rate over a few seconds (whip_core MeasureFrames)', function(a)
+    local r, why = exports.whip_core:MeasureFrames({ seconds = math.floor(n(a[1], 3)) })
+    if not r then return 'refused: ' .. tostring(why) end
+    return json.encode(r)
+end)
+
 RegisterNetEvent('harness_ctl:run', function(rid, line)
     local args = {}
     for w in line:gmatch('%S+') do args[#args + 1] = w end
@@ -221,7 +301,8 @@ RegisterNetEvent('harness_ctl:run', function(rid, line)
     local fn = C[name]
     local ok, out = true, 'unknown command: ' .. tostring(name) .. ' (help lists them)'
     if fn then ok, out = pcall(fn, args, line) end
-    TriggerServerEvent('harness_ctl:reply', rid, ok and tostring(out or 'ok') or ('error: ' .. tostring(out)))
+    local text = ok and tostring(out or 'ok') or ('error: ' .. tostring(out))
+    TriggerServerEvent('harness_ctl:reply', rid, #text > 12000 and (text:sub(1, 12000) .. '\n...cut') or text)
 end)
 
 -- per frame only while a camera orbit or the HUD hide needs it
@@ -239,7 +320,7 @@ CreateThread(function()
             PointCamAtCoord(cam, centre.x, centre.y, centre.z)
         end
         if hudOff then HideHudAndRadarThisFrame() end
-        if GetGameTimer() >= nextLock then
+        if not viaLayer and GetGameTimer() >= nextLock then   -- no whip_core: nothing else sets these, but the game drifts
             nextLock = GetGameTimer() + 500
             if clock then NetworkOverrideClockTime(clock.h, clock.m, 0) end
             if weather then SetOverrideWeather(weather) end
@@ -251,8 +332,8 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     stopCam()
-    if clock then NetworkClearClockTimeOverride() end
-    if weather then ClearOverrideWeather(); ClearWeatherTypePersist() end
+    clock, weather = nil, nil
+    applyWorld()
     DisplayRadar(true)
     FreezeEntityPosition(PlayerPedId(), false)
     for _, e in ipairs(spawned) do if DoesEntityExist(e) then DeleteEntity(e) end end

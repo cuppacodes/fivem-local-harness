@@ -78,13 +78,26 @@ since `players.json` can show `0` for a player whose real id is 1). `ctl.sh help
 |---|---|
 | `where` | JSON: position, heading, speed, vehicle, interior, camera, clock, locks. Use it instead of reading the screen. |
 | `tp x y z [h]` / `tpg x y [h]` | teleport as is / onto the ground (waits for the map to stream in; use this one). |
-| `time h [m]` / `weather NAME` | lock the clock / the weather (`off` frees it). Re-applied twice a second, so other resources' sync can't undo it. |
+| `time h [m]` / `weather NAME` | lock the clock / the weather (`off` frees it). On a WHIP server this is a `whip_core` time layer: whip_core re-sets the clock every second, so a plain native override fights it and **the sky flashes between the two times**. Never set the clock by native on a WHIP server. |
 | `cam orbit dist angle height [look] [fov]` | a scripted camera that follows the player: angle 0 front, 90 right, 180 back; `look` = a height or `lhand rhand head chest`. Hand close-ups for animation and prop work. `cam pos` / `point` / `fov` for a fixed shot, `cam off` back to gameplay. |
 | `veh model [in]` / `npc model [freeze]` / `obj model` / `clear` | spawn a car, ped or object ahead of the player; `clear` deletes what this resource spawned. |
 | `anim dict name [flag] [ms]` / `walk x y z [speed]` / `stop` | play an animation, walk to a point, clear tasks. |
 | `god` `freeze` `invis` `heal` `hud` `fade` | keep the player alive, still, hidden; clean screenshots (`hud off` hides the game's HUD only, not a framework's own NUI HUD). |
 | `lua <code>` | any Lua in the game; an expression returns its value (`lua GetEntityModel(PlayerPedId())`). The escape hatch for what has no command. |
-| `players` / `bag <id> <key>` | server side: who is on; a player's state bag value as JSON. |
+| `players` / `bag <key>` | server side: who is on; the player's state bag value as JSON (`ctl.sh 2 bag whip_phone:hand`). |
+
+On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's own dev exports, not stand-ins:
+
+| command | what |
+|---|---|
+| `cmd <chat command>` | run a chat command as the player, no typing: `cmd car adder`, `cmd time 13`, `cmd tp 1 2 3`, `cmd e wave`. WHIP's staff commands (`/tp /car /fix /dv /time /weather /revive /heal /freeze /bring`) need developer mode. |
+| `dev on\|off` | WHIP developer mode (`SetDeveloperMode`; off after every join and every whip_core restart; the account needs `whip.devtools`). Reply `refused: ...` says why. |
+| `me` | the character as WHIP sees it: charId, name, cash, health, dead, whether dev tools are on. |
+| `give <item> [n]` / `revive` | `AddItem` / `RevivePlayer`. A wrong item name answers `Unknown item "x"`. |
+| `screen [controls]` / `press <words> [:: choice]` | `ReadScreen` / `PressScreen`: the text and clickable controls of whip_core's screens and of any page with `page-tools.js`, and a press as a mouse would. Reads the UI without a screenshot or OCR (developer mode on). A DUI phone screen is not one of those pages. |
+| `errors [n]` / `serrors [n]` | whip_core's client / server error log. Run both before saying a test is clean. |
+| `fps [s]` | `MeasureFrames`: fps, median and worst frame time. |
+| `exec <console command>` | as the server console: `exec whip_giveitem 4 bread 2`, `exec whip_players`; the output is in the server log. |
 
 - Localhost and a per-start token only (`resources/[harness]/harness_ctl/.token`); it needs the harness lock like
   `game.ps1` input does. Like `harness_quiet` it is copied into `[harness]/`, kept out of git, and never in `server.cfg`.

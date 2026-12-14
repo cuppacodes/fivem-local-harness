@@ -25,14 +25,60 @@ RegisterNetEvent('harness_ctl:reply', function(rid, text)
     if w and w.target == tostring(source) then pending[rid] = nil; w.p:resolve(tostring(text)) end
 end)
 
-local function serverCommand(args)
-    if args[1] == 'players' then
+-- WHIP's own server exports (references: the fivem-whip skill). Each answers `result` or `false, why`.
+local function whip() return exports.whip_core end
+local function say(ok, why) if ok then return type(ok) == 'string' and ok or 'ok' end return 'refused: ' .. tostring(why) end
+
+-- Commands that run here, not in the game. `id` is the target player (the one dev player by default).
+local SERVER = {
+    players = function()
         local out = {}
         for _, id in ipairs(GetPlayers()) do out[#out + 1] = ('%s %s ping=%s'):format(id, GetPlayerName(id), GetPlayerPing(id)) end
         return #out > 0 and table.concat(out, '\n') or '(no players)'
-    elseif args[1] == 'bag' and args[3] then   -- bag <id> <key>: a player's state bag value as json
-        return json.encode(Player(tonumber(args[2])).state[args[3]])
-    end
+    end,
+    -- bag <key>: the player's state bag value as json
+    bag = function(args, id) return json.encode(Player(tonumber(id)).state[args[2] or '']) end,
+    -- dev on|off: WHIP's developer mode (off after every join and every whip_core restart); the account needs whip.devtools
+    dev = function(args, id)
+        local on = args[2] ~= 'off'
+        local ok, why = whip():SetDeveloperMode(tonumber(id), on)
+        return say(ok and ('developer mode ' .. (on and 'on' or 'off')), why)
+    end,
+    -- me: the character as WHIP sees it
+    me = function(_, id)
+        local p = whip():GetPlayer(tonumber(id))
+        if not p then return 'no character loaded' end
+        return json.encode({ charId = p.charId, name = p.fullName, cash = p.cash, health = p.health, isDead = p.isDead,
+            devtools = whip():HasDevTools(tonumber(id)), job = p.job })
+    end,
+    -- give <item> [n] / revive: WHIP's item and revive exports
+    give = function(args, id)
+        if not args[2] then return 'usage: give <item> [amount]' end
+        local where, why = whip():AddItem(tonumber(id), args[2], tonumber(args[3]) or 1)
+        return say(where and ('given (' .. tostring(where) .. ')'), why)
+    end,
+    revive = function(_, id) return say(whip():RevivePlayer(tonumber(id), 'harness_ctl')) end,
+    -- serrors [n]: whip_core's server error log (the last n, default 10); `errors` is the game's
+    serrors = function(args)
+        local log = whip():GetErrorLog({ max = tonumber(args[2]) or 10 })
+        local out = {}
+        for _, e in ipairs(log and log.entries or {}) do out[#out + 1] = ('[%s] %s %s%s'):format(e.resource, e.kind, e.text, e.count > 1 and (' x' .. e.count) or '') end
+        return #out > 0 and table.concat(out, '\n') or '(no server errors)'
+    end,
+    -- exec <console command>: as the server console (WHIP's whip_giveitem, whip_players, ...); the output is in the server log
+    exec = function(_, _, raw)
+        local line = raw:match('^%S+%s+(.*)$')
+        if not line then return 'usage: exec <console command>' end
+        ExecuteCommand(line)
+        return 'sent to the console: ' .. line
+    end,
+}
+
+local function serverCommand(args, id, raw)
+    local fn = SERVER[args[1]]
+    if not fn then return nil end
+    local ok, out = pcall(fn, args, id, raw)
+    return ok and tostring(out) or ('error: ' .. tostring(out))
 end
 
 SetHttpHandler(function(req, res)
@@ -47,12 +93,14 @@ SetHttpHandler(function(req, res)
     local reply
     local args = {}
     for w in q.cmd:gmatch('%S+') do args[#args + 1] = w end
-    reply = serverCommand(args)
-    if not reply then
-        local id = target(q.id)
-        if not id or id == '' or GetPlayerName(id) == nil then
-            reply = 'no such player: ' .. tostring(q.id) .. ' (players: ' .. table.concat(GetPlayers(), ',') .. ')'
-        else
+    local id = target(q.id)
+    if args[1] == 'players' or args[1] == 'exec' then
+        reply = serverCommand(args, id, q.cmd)
+    elseif not id or id == '' or GetPlayerName(id) == nil then
+        reply = 'no such player: ' .. tostring(q.id) .. ' (players: ' .. table.concat(GetPlayers(), ',') .. ')'
+    else
+        reply = serverCommand(args, id, q.cmd)
+        if not reply then
             nextId = nextId + 1
             local rid, p = nextId, promise.new()
             pending[rid] = { p = p, target = id }
