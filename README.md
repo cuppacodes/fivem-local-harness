@@ -3,7 +3,8 @@
 Let an AI agent (or a script) test FiveM changes on a local dev server by itself: take screenshots of the real game
 window (NUI included), send keys, clicks and camera turns, click FiveM launcher buttons by their text (Windows OCR),
 control txAdmin from the shell, restart resources only when nobody is on or joining, and run one command that quits
-the game, restarts resources, relaunches, joins and spawns.
+the game, restarts resources, relaunches, joins and spawns. Tests run with no ambient traffic or peds unless the test
+is about them.
 
 Windows only: FiveM for GTA V Enhanced, a local FXServer under txAdmin, PowerShell and Git Bash.
 

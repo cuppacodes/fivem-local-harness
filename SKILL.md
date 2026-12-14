@@ -46,9 +46,25 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 | `game.ps1 pixel <x> <y>` | `r g b` at that point of the game window: tells screens apart cheaply. |
 | `game.ps1 launch` / `quit` / `quitall` / `running` / `focus` | start FiveM / end the game (launcher stays) / end both / is it up / bring it to the front. |
 | `cycle.sh <resource...>` | quit the game, wait for players.json to be empty, `ensure` each resource via txAdmin, close a crash dialog if up, click "Connect to localhost on LAN" (by OCR), wait for the join, press the character screen's Play and the spawn selector's Spawn until the log says `Player loaded:`, then stay 25 s: exit 2 if the client crashed. `SERVER_RESTART=1` restarts the whole server instead. ~3 min. |
+| `quiet.sh on` / `off` | no ambient traffic or peds on the local server (below). `cycle.sh` runs `on` by default. |
 | `txa.sh <action> [param]` | txAdmin API: `restart_res` / `start_res` / `stop_res` / `ensure_res` / `refresh_res` / `admin_broadcast` …, and `server_restart` / `server_stop` / `server_start`. |
 | `safe_restart.sh <resource...>` | restarts each only if players.json is `[]` **and** the log has no `Player connected` in the last 10 min newer than the last leave (players.json leaves out clients still loading). Checks right before each restart, so run it after a long install. Exit 3 = someone is on or joining. Refreshes first. |
 | `lock.sh acquire <owner> [min]` / `release <owner>` / `status` / `check <owner>` | the lock (`~/.claude/fivem-harness.lock`: owner, expiry); an expired lock is free. |
+
+## Quiet world while testing
+
+Tests run with **no ambient traffic or peds** unless the test is about them: stray cars and pedestrians wander into
+shots, block spawns and change what a screenshot shows. `quiet.sh on` (and `cycle.sh`, unless `QUIET=0`) starts the
+`harness_quiet` server resource: it deletes ambient (random) peds and vehicles as they are created and clears the
+ones already out, using OneSync's `entityCreating` event and `GetEntityPopulationType` (types 1–5). Players and
+anything a script spawns (population type mission) are kept, so `/car`, test NPCs and resource-spawned peds still work.
+
+- Use `QUIET=0 cycle.sh ...` (or `quiet.sh off`) when the test is about traffic, ambient peds, density settings,
+  scenario peds or police dispatch.
+- It is copied into `<server repo>/resources/[harness]/` and listed in `.git/info/exclude`, so it never shows up in
+  `git status` or a commit. It is never in `server.cfg`: a server restart turns it off. `cycle.sh` turns it back on.
+- Server-only with no streamed assets, so starting or stopping it with players on is safe. Take the lock first if
+  someone else may be driving the game.
 
 ## Restarting resources
 

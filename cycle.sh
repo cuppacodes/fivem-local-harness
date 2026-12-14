@@ -8,6 +8,8 @@
 #      SERVER_RESTART=1: restart the whole server (txAdmin) instead of the named resources; maps need it.
 #      HARNESS_OWNER (required): your lock name; the lock (lock.sh) is taken for LOCK_MIN (30) minutes, release it after.
 #      SPAWN_AT_XY: a spawn selector option to pick instead of "Last location" (e.g. "0.089 0.703" Legion Square).
+#      QUIET (1): no ambient traffic or peds (quiet.sh on) before joining; QUIET=0 keeps them, for tests that are about
+#      traffic, ambient peds or density. Vehicles and NPCs a script spawns are never affected.
 set -uo pipefail
 H="$(cd "$(dirname "$0")" && pwd -W)"   # Windows form: also right under MSYS_NO_PATHCONV=1 (needed to type /commands)
 G="powershell -NoProfile -ExecutionPolicy Bypass -File $H/game.ps1"
@@ -33,6 +35,11 @@ if [ "${SERVER_RESTART:-0}" = 1 ]; then
   wait_for 'server restart' "${BOOT_S:-900}" booted || exit 1
 else
   for r in "$@"; do bash "$H/txa.sh" ensure_res "$r"; done   # ensure: restarts, or starts a stopped resource (restart fails on one)
+fi
+if [ "${QUIET:-1}" = 1 ]; then
+  SERVER_REPO="$REPO" bash "$H/quiet.sh" on >/dev/null || exit 1; echo "quiet: ambient traffic and peds off (QUIET=0 keeps them)"
+else
+  SERVER_REPO="$REPO" bash "$H/quiet.sh" off >/dev/null 2>&1 || true; echo "quiet: off, ambient traffic and peds as normal"
 fi
 sleep 3
 n0=$(wc -l < "$L")
