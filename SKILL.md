@@ -149,3 +149,14 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
   screen": wait for the boot and run it again.
 - Other people or agents may restart things on the same server: before blaming your change for a crash, read the
   log's `restart "x"` lines and `Player saved and removed ... (reason: Client crashed)` times.
+- Run `ctl.sh` / `cycle.sh` from the server repo (or set `SERVER_REPO`). Run from the skill's own folder they find
+  `resources/` there and copy harness_ctl into the skill repo.
+- `txa.sh ensure_res x` does nothing to a resource that is already running: after editing its files use `refresh_res`
+  then `restart_res x`. A manifest change needs the `refresh_res` first.
+- Aim a world prompt with the game camera: `ctl.sh lua "SetGameplayCamRelativeHeading(0.0) SetGameplayCamRelativePitch(-6.0, 1.0) return 1"`
+  after a teleport (the camera keeps its old world heading), stand 1-3 m away, and scroll options with `game.ps1 wheel -1`
+  (down) / `wheel 1` (up). Which option is focused resets unpredictably after a press: read the screenshot first.
+- WHIP's `Alert` and `Confirm` show one paragraph: newlines collapse and `<br>` shows as text.
+- To make test data a script can't reach through the UI (an owned car, a damaged car), write a throwaway resource under
+  `resources/[harness]/` (kept out of git by `ctl.sh on`) with `RegisterCommand(name, fn, false)` and run it with
+  `ctl.sh exec`. Restricted commands (`true`) fail with "has no permissions". Delete it when the check is done.

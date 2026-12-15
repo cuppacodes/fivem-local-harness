@@ -153,7 +153,7 @@ switch ($Cmd) {
         for ($i = 0; $i -lt $n; $i++) { [H.W]::mouse_event(1, [int]($dx / $n), [int]($dy / $n), 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 10 }
         "look $dx $dy"
     }
-    'wheel' { [void](Focus-Game); [H.W]::mouse_event(0x800, 0, 0, [uint32](120 * [int]$Rest[0] -band 0xFFFFFFFF), [UIntPtr]::Zero); "wheel $($Rest[0])" }   # + = up (notches)
+    'wheel' { [void](Focus-Game); [H.W]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int](120 * [int]$Rest[0])), 0), [UIntPtr]::Zero); "wheel $($Rest[0])" }   # + = up (notches)
     'click' {
         $h = Focus-Game; $p = To-Screen $h ([double]$Rest[0]) ([double]$Rest[1]); [void][H.W]::SetCursorPos($p[0], $p[1]); Start-Sleep -Milliseconds 80
         $right = $Rest.Count -gt 2 -and $Rest[2] -eq 'right'; $d = if ($right) { 0x8 } else { 0x2 }
