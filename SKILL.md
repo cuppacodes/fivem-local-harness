@@ -139,6 +139,11 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 - Git Bash rewrites an argument that starts with `/` into a Windows path: `game.ps1 type /tp 1 2 3` types
   `C:/Program Files/Git/tp 1 2 3` into chat. `export MSYS_NO_PATHCONV=1` before typing slash commands.
 - The server log is written a few seconds late: poll for the line, don't sleep.
+- `ctl.sh lua` loses a `+` in the code (the request decodes it as a space: `"']' expected near '1'"`): write `a - (-b)`.
+  `SetEntityCollision` on a map object hidden with `CreateModelHide` crashed the client.
+- Checking an interior doorway in game: a closed door fills the view. Stand 0.4 m inside the destination room, facing
+  in, with the first-person camera (`lua SetFollowPedCamViewMode(4)`) or a third-person one; look twice if a frame shows a
+  blank wall straight after a `tp` (the camera had not settled).
 - Audio add-ons always log `references data file 'x.dat' ... that does not exist` on the server: harmless (the client
   maps `x.dat` to `x.dat151.rel` / `x.dat54.rel`).
 - Client logs: `%APPDATA%\FiveM for GTAV Enhanced\logs\fivem-for-gtav-enhanced.log-*.log`; crash dumps in
