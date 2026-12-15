@@ -54,6 +54,7 @@ The txAdmin server can stay up.
 | `film.sh <outdir> <steps> '<cmd with @T@>' [maxW] [cols]` | a filmstrip: for t = 0..1 in `steps` runs the command with `@T@` = t (`bash $HARN/ctl.sh animt @T@`, or the project's own scrub), takes a screenshot, and joins them into `<outdir>/sheet.png` (`sheet.py`, needs Pillow) with t on each frame. Run from the server repo; set the camera first (`ctl.sh cam orbit ...`). 8 steps = 15 s. Seeing an animation frame by frame is how to judge it. |
 | `quiet.sh on` / `off` | no ambient traffic or peds on the local server (below). `cycle.sh` runs `on` by default. |
 | `ctl.sh [id] <command...>` / `on` / `off` | drive the player and the world from the shell (below). `cycle.sh` runs `on`. |
+| `ctl.sh batch [id] [file]` | one list, one trip. Lines run in order on the machine (stdin or a file). Blank lines and `#` comments are skipped. Stops at the first `timeout:`, `error:`, `refused:` or `no such player`. 40 lines max. |
 | `txa.sh <action> [param]` | txAdmin API: `restart_res` / `start_res` / `stop_res` / `ensure_res` / `refresh_res` / `admin_broadcast` …, and `server_restart` / `server_stop` / `server_start`. |
 | `safe_restart.sh <resource...>` | restarts each only if players.json is `[]` **and** the log has no `Player connected` in the last 10 min newer than the last leave (players.json leaves out clients still loading). Checks right before each restart, so run it after a long install. Exit 3 = someone is on or joining. Refreshes first. |
 | `lock.sh acquire <owner> [min]` / `release <owner>` / `status` / `check <owner>` | the lock (`~/.claude/fivem-harness.lock`: owner, expiry); an expired lock is free. |
@@ -74,6 +75,9 @@ budgets to 0, so the game does not generate ambient traffic or peds. Cars and pe
   Take the lock first if someone else may be driving the game.
 
 ## Driving the player and the world: `ctl.sh`
+
+A test that is several steps is one list: write the commands and send them with `ctl.sh batch` (a file or stdin).
+The machine runs them in order and returns every reply in that one response. One `ctl.sh` call per step is the slow path.
 
 `ctl.sh on` (and `cycle.sh`) starts the `harness_ctl` server + client resource; `ctl.sh [id] <command...>` then runs a
 command in that player's game and prints the reply (the id defaults to the one player; read it from `ctl.sh players`,

@@ -92,38 +92,84 @@ local function serverCommand(args, id, raw)
     return ok and tostring(out) or ('error: ' .. tostring(out))
 end
 
+-- One command, server-side or in the game. `qid` is the player id from the request (`me` = the one dev player).
+local function runOne(cmd, qid)
+    local args = {}
+    for w in cmd:gmatch('%S+') do args[#args + 1] = w end
+    if #args == 0 then return 'empty' end
+    local id = target(qid)
+    if args[1] == 'players' or args[1] == 'exec' then return serverCommand(args, id, cmd) end
+    if not id or id == '' or GetPlayerName(id) == nil then
+        return 'no such player: ' .. tostring(qid) .. ' (players: ' .. table.concat(GetPlayers(), ',') .. ')'
+    end
+    local reply = serverCommand(args, id, cmd)
+    if reply then return reply end
+    nextId = nextId + 1
+    local rid, p = nextId, promise.new()
+    pending[rid] = { p = p, target = id }
+    SetTimeout(TIMEOUT_MS, function()
+        if pending[rid] then pending[rid] = nil; p:resolve('timeout: the game did not answer') end
+    end)
+    TriggerClientEvent('harness_ctl:run', tonumber(id), rid, cmd)
+    return Citizen.Await(p)
+end
+
+local MAX_STEPS = 40
+
+local function scriptLines(script)
+    local out = {}
+    for line in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
+        local s = line:match('^%s*(.-)%s*$')
+        if s ~= '' and not s:match('^#') then out[#out + 1] = s end
+    end
+    return out
+end
+
+do
+    local t = scriptLines("a\n\n# c\r\n  b  \n")
+    assert(t[1] == 'a' and t[2] == 'b' and #t == 2, 'scriptLines')
+end
+
+local function stopped(reply)
+    return reply:match('^timeout:') or reply:match('^error:') or reply:match('^refused:') or reply:match('^no such player')
+end
+
+-- Run a list in order on this machine. One reply for the whole list. Stop at the first failure.
+local function runScript(script, qid)
+    local steps = scriptLines(script)
+    if #steps == 0 then return 'nothing to run' end
+    if #steps > MAX_STEPS then return ('too many steps: %d (max %d)'):format(#steps, MAX_STEPS) end
+    local out = {}
+    for i, cmd in ipairs(steps) do
+        local reply = runOne(cmd, qid)
+        out[#out + 1] = ('%d %s\n%s'):format(i, cmd, reply)
+        if stopped(reply) then out[#out + 1] = 'stopped'; break end
+    end
+    return table.concat(out, '\n')
+end
+
+local function send(res, text)
+    res.writeHead(200, { ['Content-Type'] = 'text/plain' })
+    res.send(text)
+end
+
 SetHttpHandler(function(req, res)
     local path, query = (req.path or ''):match('^([^?]*)%??(.*)$')
     local ip = (req.address or ''):match('^%[?([%d%.]+)')
     local q = {}
     for k, v in query:gmatch('([^&=]+)=([^&]*)') do q[k] = unescape(v) end
-    if path ~= '/do' or ip ~= '127.0.0.1' or q.token ~= TOKEN or not q.cmd then
+    if ip ~= '127.0.0.1' or q.token ~= TOKEN or (path ~= '/do' and path ~= '/batch') then
         res.writeHead(404)
         return res.send('')
     end
-    local reply
-    local args = {}
-    for w in q.cmd:gmatch('%S+') do args[#args + 1] = w end
-    local id = target(q.id)
-    if args[1] == 'players' or args[1] == 'exec' then
-        reply = serverCommand(args, id, q.cmd)
-    elseif not id or id == '' or GetPlayerName(id) == nil then
-        reply = 'no such player: ' .. tostring(q.id) .. ' (players: ' .. table.concat(GetPlayers(), ',') .. ')'
-    else
-        reply = serverCommand(args, id, q.cmd)
-        if not reply then
-            nextId = nextId + 1
-            local rid, p = nextId, promise.new()
-            pending[rid] = { p = p, target = id }
-            SetTimeout(TIMEOUT_MS, function()
-                if pending[rid] then pending[rid] = nil; p:resolve('timeout: the game did not answer') end
-            end)
-            TriggerClientEvent('harness_ctl:run', tonumber(id), rid, q.cmd)
-            reply = Citizen.Await(p)
-        end
+    if path == '/batch' then
+        req.setDataHandler(function(body)
+            send(res, runScript(body or '', q.id))
+        end)
+        return
     end
-    res.writeHead(200, { ['Content-Type'] = 'text/plain' })
-    res.send(reply)
+    if not q.cmd then res.writeHead(404); return res.send('') end
+    send(res, runOne(q.cmd, q.id))
 end)
 
 print('[harness_ctl] ready')
