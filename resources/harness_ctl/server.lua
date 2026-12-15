@@ -49,7 +49,18 @@ local SERVER = {
         local p = whip():GetPlayer(tonumber(id))
         if not p then return 'no character loaded' end
         return json.encode({ charId = p.charId, name = p.fullName, cash = p.cash, health = p.health, isDead = p.isDead,
+            hunger = whip():GetStat(tonumber(id), 'hunger'), thirst = whip():GetStat(tonumber(id), 'thirst'),
             devtools = whip():HasDevTools(tonumber(id)), job = p.job })
+    end,
+    -- feed: fill hunger and thirst. nerp_consumables writes those same whip stats when a meal is finished;
+    -- this skips the bite animation so a test character is not left starving. `give nerp_consumables_<id>` is the item.
+    feed = function(_, id)
+        local src = tonumber(id)
+        for _, name in ipairs({ 'hunger', 'thirst' }) do
+            local ok, why = whip():SetStat(src, name, 100, 'harness')
+            if not ok then return say(false, why) end
+        end
+        return 'hunger 100 thirst 100'
     end,
     -- give <item> [n] / revive: WHIP's item and revive exports
     give = function(args, id)

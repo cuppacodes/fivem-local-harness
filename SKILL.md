@@ -98,8 +98,9 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 |---|---|
 | `cmd <chat command>` | run a chat command as the player, no typing: `cmd car adder`, `cmd time 13`, `cmd tp 1 2 3`, `cmd e wave`. WHIP's staff commands (`/tp /car /fix /dv /time /weather /revive /heal /freeze /bring`) need developer mode. |
 | `dev on\|off` | WHIP developer mode (`SetDeveloperMode`; off after every join and every whip_core restart; the account needs `whip.devtools`). Reply `refused: ...` says why. |
-| `me` | the character as WHIP sees it: charId, name, cash, health, dead, whether dev tools are on. |
-| `give <item> [n]` / `revive` | `AddItem` / `RevivePlayer`. A wrong item name answers `Unknown item "x"`. |
+| `me` | the character as WHIP sees it: charId, name, cash, health, hunger, thirst, dead, whether dev tools are on. Hunger at or below 10 is starvation damage. |
+| `feed` | set hunger and thirst to 100. Same whip stats `nerp_consumables` writes when a meal is finished; no bite animation. |
+| `give <item> [n]` / `revive` | `AddItem` / `RevivePlayer`. A NERP meal is `nerp_consumables_<id>` (catalog id `burger`, `water`, ...). A wrong item name answers `Unknown item "x"`. |
 | `screen [controls]` / `press <words> [:: choice]` | `ReadScreen` / `PressScreen`: the text and clickable controls of whip_core's screens and of any page with `page-tools.js`, and a press as a mouse would. Reads the UI without a screenshot or OCR (developer mode on). A DUI phone screen is not one of those pages. |
 | `errors [n]` / `serrors [n]` | whip_core's client / server error log. Run both before saying a test is clean. |
 | `fps [s]` | `MeasureFrames`: fps, median and worst frame time. |
