@@ -154,6 +154,8 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 - Client logs: `%APPDATA%\FiveM for GTAV Enhanced\logs\fivem-for-gtav-enhanced.log-*.log`; crash dumps in
   `%APPDATA%\FiveM for GTAV Enhanced\gta5enhanced\crashes\`.
 - Keys go to a NUI page while it has focus: game key mappings don't fire then.
+- `could not bring the game to the front: no input sent` with a `LogonUI` process running means the PC is locked: nothing
+  that needs input (joining, keys, shots) works until it is unlocked. Say so; don't retry in a loop.
 - `cycle.sh` can stop at "stuck: the FiveM launcher" when the launch right after the quit fails: run it again with no
   resources (it then only joins). If someone restarts the whole server while it joins, it ends "stuck: character
   screen": wait for the boot and run it again.
