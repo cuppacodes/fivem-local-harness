@@ -1,5 +1,5 @@
 -- ctl.sh talks to this over http://127.0.0.1:30120/harness_ctl/do?token=..&id=..&cmd=.. . Localhost and the token only.
--- Client commands are sent to the player's game and the reply comes back in the HTTP body; `players` and `bag` run here.
+-- Client commands are sent to the player's game and the reply comes back in the HTTP body; SERVER commands run here.
 local RES = GetCurrentResourceName()
 local TIMEOUT_MS = 15000
 
@@ -82,6 +82,26 @@ local SERVER = {
         if not line then return 'usage: exec <console command>' end
         ExecuteCommand(line)
         return 'sent to the console: ' .. line
+    end,
+    -- snap <name.jpg>: the game frame at 1080p from straye-capture (ctl.sh capture on). Its page hands the image to the
+    -- game, which sends it back as a latent event: this server build resets any HTTP request body over 8 KB, and HTTP is how
+    -- straye-capture itself uploads. Saved base64 next to this resource; answers that file's path (ctl.sh decodes it).
+    snap = function(args, id)
+        local name = args[2]
+        if not name or not name:match('^[%w_%-]+%.jpg$') then return 'usage: snap <name.jpg>' end
+        if GetResourceState('straye-capture') ~= 'started' then return 'error: straye-capture is not started (ctl.sh capture on)' end
+        nextId = nextId + 1
+        local rid, p = nextId, promise.new()
+        pending[rid] = { p = p, target = id }
+        SetTimeout(20000, function()
+            if pending[rid] then pending[rid] = nil; p:resolve('timeout: the game sent no screenshot') end
+        end)
+        TriggerClientEvent('harness_ctl:snap', tonumber(id), rid)
+        local data = Citizen.Await(p)
+        local b64 = data:match('^data:image/%a+;base64,(.+)$')
+        if not b64 then return data:match('^%a+:') and data or ('error: not an image: ' .. data:sub(1, 80)) end
+        SaveResourceFile(RES, name .. '.b64', b64, -1)
+        return GetResourcePath(RES) .. '/' .. name .. '.b64'
     end,
 }
 

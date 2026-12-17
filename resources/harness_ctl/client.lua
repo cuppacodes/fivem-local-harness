@@ -40,7 +40,8 @@ def('help', '', function()
     return table.concat(USAGE, '\n') .. '\n-- run on the server:\n' ..
         'players  who is on\nbag      <key>: the player\'s state bag value\ndev      on|off: WHIP developer mode (needed by screen, press)\n' ..
         'me       the character: charId, name, cash, health, job\ngive     <item> [n]: WHIP AddItem\nrevive   WHIP RevivePlayer\n' ..
-        'serrors  [n]: the server\'s error log (errors is the game\'s)\nexec     <console command>: as the server console (whip_giveitem, whip_players ...)'
+        'serrors  [n]: the server\'s error log (errors is the game\'s)\nexec     <console command>: as the server console (whip_giveitem, whip_players ...)\n' ..
+        'snap     <name.jpg>: the game frame at 1080p from straye-capture (ctl.sh snap <out.jpg>)'
 end)
 
 def('where', 'position, heading, vehicle, interior, camera, clock, locks', function()
@@ -327,6 +328,17 @@ def('fps', '[seconds=3]: frame rate over a few seconds (whip_core MeasureFrames)
     local r, why = exports.whip_core:MeasureFrames({ seconds = math.floor(n(a[1], 3)) })
     if not r then return 'refused: ' .. tostring(why) end
     return json.encode(r)
+end)
+
+-- snap (server.lua): straye-capture's page returns the frame here, scaled to 1080p; a latent event carries it back
+-- (~180 KB as base64, ~1.5 s: latent events move only ~150 KB/s here, so a png, ~5 MB, would take ~40 s)
+RegisterNetEvent('harness_ctl:snap', function(rid)
+    local ok, err = pcall(function()
+        exports['straye-capture']:requestScreenshot({ encoding = 'jpg', width = 1920, height = 1080 }, function(data)
+            TriggerLatentServerEvent('harness_ctl:reply', 1000000, rid, tostring(data))
+        end)
+    end)
+    if not ok then TriggerServerEvent('harness_ctl:reply', rid, 'error: straye-capture: ' .. tostring(err)) end
 end)
 
 RegisterNetEvent('harness_ctl:run', function(rid, line)
