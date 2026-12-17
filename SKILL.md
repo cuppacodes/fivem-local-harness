@@ -168,6 +168,13 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 - Aim a world prompt with the game camera: `ctl.sh lua "SetGameplayCamRelativeHeading(0.0) SetGameplayCamRelativePitch(-6.0, 1.0) return 1"`
   after a teleport (the camera keeps its old world heading), stand 1-3 m away, and scroll options with `game.ps1 wheel -1`
   (down) / `wheel 1` (up). Which option is focused resets unpredictably after a press: read the screenshot first.
+- A prompt that is registered but not drawn is usually focus, not a bug: `focusMode = 'aim'` (the default) draws only the
+  prompt nearest the crosshair, so another prompt in view (a bay or counter point) hides it. Pitch the camera down at the
+  thing itself (`SetGameplayCamRelativePitch(-30.0, 1.0)`), or give the prompt `focusMode = 'near'`. `exports.whip_core:GetAction(id)`
+  run from `ctl.sh lua` is always `false` (it only returns the calling resource's own actions): ask from inside the resource.
+- A phone (whip_phone) in the game: a click often only hovers, so click twice (the second can land on the next screen:
+  read a shot between), scroll a long screen with `game.ps1 wheel -10`, and a phone app's rows are slanted in the shot, so
+  take each button's fraction from the shot, not from a grid.
 - WHIP's `Alert` and `Confirm` show one paragraph: newlines collapse and `<br>` shows as text.
 - To make test data a script can't reach through the UI (an owned car, a damaged car), write a throwaway resource under
   `resources/[harness]/` (kept out of git by `ctl.sh on`) with `RegisterCommand(name, fn, false)` and run it with
