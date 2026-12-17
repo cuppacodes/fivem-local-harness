@@ -79,6 +79,8 @@ budgets to 0, so the game does not generate ambient traffic or peds. Cars and pe
 A test that is several steps is one list: write the commands and send them with `ctl.sh batch` (a file or stdin).
 The machine runs them in order and returns every reply in that one response. One `ctl.sh` call per step is the slow path.
 
+Replies come back through a job id and `/result` because FXServer cuts HTTP replies after ~5 s, so commands may run longer than 5 s.
+
 `ctl.sh on` (and `cycle.sh`) starts the `harness_ctl` server + client resource; `ctl.sh [id] <command...>` then runs a
 command in that player's game and prints the reply (the id defaults to the one player; read it from `ctl.sh players`,
 since `players.json` can show `0` for a player whose real id is 1). `ctl.sh help` lists all of them:

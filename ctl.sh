@@ -11,6 +11,26 @@ H="$(cd "$(dirname "$0")" && pwd)"
 REPO="${SERVER_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
 [ -d "$REPO/resources" ] || { echo "no resources/ in '$REPO': run inside your server data repo or set SERVER_REPO" >&2; exit 1; }
 DST="$REPO/resources/[harness]/harness_ctl"
+BASE="http://127.0.0.1:${PORT:-30120}/harness_ctl"
+
+wait_job() {
+  local ans="$1" tok="$2" deadline="$3" secs="$4" jid
+  if ! [[ "$ans" =~ ^job:[0-9]+$ ]]; then
+    printf '%s\n' "$ans"
+    exit 1
+  fi
+  jid="${ans#job:}"
+  while :; do
+    ans="$(curl -s -m "$secs" "$BASE/result?token=$tok&job=$jid" || true)"
+    if [ "$ans" != "pending" ]; then printf '%s\n' "$ans"; return 0; fi
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      echo "timeout: no reply after $secs s"
+      exit 1
+    fi
+    sleep 0.3
+  done
+}
+
 case "${1:-}" in
   on)
     mkdir -p "$DST" && cp "$H/resources/harness_ctl/"*.lua "$DST/"
@@ -30,14 +50,18 @@ case "${1:-}" in
     T="$(cat "$DST/.token" 2>/dev/null)" || { echo "no token: run 'ctl.sh on' first (and wait a second for the resource to start)" >&2; exit 1; }
     n=$(printf '%s\n' "$script" | awk 'NF && $1 !~ /^#/ {c++} END {print c+0}')
     secs=$(( n * 15 + 10 )); [ "$secs" -lt 25 ] && secs=25
-    curl -s -m "$secs" -X POST "http://127.0.0.1:${PORT:-30120}/harness_ctl/batch?token=$T&id=$id" --data-binary "$script"
-    echo ;;
+    deadline=$(( $(date +%s) + secs ))
+    ans="$(curl -s -m "$secs" -X POST "$BASE/batch?token=$T&id=$id" --data-binary "$script" || true)"
+    wait_job "$ans" "$T" "$deadline" "$secs"
+    ;;
   ""|-h|--help) sed -n 2,8p "$0"; exit 2 ;;
   *)
     bash "$H/lock.sh" check "${HARNESS_OWNER:-}" || exit 3
     id=me
     if [[ "$1" =~ ^[0-9]+$ ]]; then id="$1"; shift; fi
     T="$(cat "$DST/.token" 2>/dev/null)" || { echo "no token: run 'ctl.sh on' first (and wait a second for the resource to start)" >&2; exit 1; }
-    curl -s -m 25 -G "http://127.0.0.1:${PORT:-30120}/harness_ctl/do" --data-urlencode "token=$T" --data-urlencode "id=$id" --data-urlencode "cmd=$*"
-    echo ;;
+    deadline=$(( $(date +%s) + 25 ))
+    ans="$(curl -s -m 25 -G "$BASE/do" --data-urlencode "token=$T" --data-urlencode "id=$id" --data-urlencode "cmd=$*" || true)"
+    wait_job "$ans" "$T" "$deadline" 25
+    ;;
 esac

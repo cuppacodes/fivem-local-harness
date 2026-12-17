@@ -153,23 +153,57 @@ local function send(res, text)
     res.send(text)
 end
 
+local jobs = {}
+local nextJob = 0
+local JOB_TTL = 600
+
+local function newJob()
+    local now = os.time()
+    for id, j in pairs(jobs) do
+        if now - j.t > JOB_TTL then jobs[id] = nil end
+    end
+    nextJob = nextJob + 1
+    local id = tostring(nextJob)
+    jobs[id] = { done = false, t = now }
+    return id
+end
+
 SetHttpHandler(function(req, res)
     local path, query = (req.path or ''):match('^([^?]*)%??(.*)$')
     local ip = (req.address or ''):match('^%[?([%d%.]+)')
     local q = {}
     for k, v in query:gmatch('([^&=]+)=([^&]*)') do q[k] = unescape(v) end
-    if ip ~= '127.0.0.1' or q.token ~= TOKEN or (path ~= '/do' and path ~= '/batch') then
+    if ip ~= '127.0.0.1' or q.token ~= TOKEN or (path ~= '/do' and path ~= '/batch' and path ~= '/result') then
         res.writeHead(404)
         return res.send('')
     end
+    if path == '/result' then
+        local job = jobs[q.job or '']
+        if not job then return send(res, 'error: no such job ' .. tostring(q.job)) end
+        if not job.done then return send(res, 'pending') end
+        jobs[q.job] = nil
+        return send(res, job.reply)
+    end
     if path == '/batch' then
         req.setDataHandler(function(body)
-            send(res, runScript(body or '', q.id))
+            local id = newJob()
+            local job = jobs[id]
+            Citizen.CreateThread(function()
+                job.reply = runScript(body or '', q.id)
+                job.done = true
+            end)
+            send(res, 'job:' .. id)
         end)
         return
     end
     if not q.cmd then res.writeHead(404); return res.send('') end
-    send(res, runOne(q.cmd, q.id))
+    local id = newJob()
+    local job = jobs[id]
+    Citizen.CreateThread(function()
+        job.reply = runOne(q.cmd, q.id)
+        job.done = true
+    end)
+    send(res, 'job:' .. id)
 end)
 
 print('[harness_ctl] ready')
