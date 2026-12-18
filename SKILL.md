@@ -184,7 +184,9 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
   `resources/[harness]/` (kept out of git by `ctl.sh on`) with `RegisterCommand(name, fn, false)` and run it with
   `ctl.sh exec`. Restricted commands (`true`) fail with "has no permissions". Delete it when the check is done.
 - Night shots look hazy, with halos round every light, on this server: that is `whip_graphics` (WHIP's "look": night grade,
-  bigger coronas, glow; it needs Post FX on High). Not the map under test. `ctl.sh lua "ExecuteCommand('ledambient')"`
-  switches it off for the session (per client, gone on rejoin), so a night check of your own lights is fair.
+  bigger coronas, glow; it needs Post FX on High). Not the map under test. `/ledambient` is a TOGGLE, and a server can
+  start with the look off (`setr whip_graphics_look 0`): check first with
+  `ctl.sh lua "return GetTimecycleModifierIndex()"` (-1 = look off) and only run `ExecuteCommand('ledambient')` when it is
+  on. Blindly running it once turned the glow ON for a night check. Per client, gone on rejoin.
 - A WHIP shop's `npcModel` keeper is created at the z you give and snapped to the floor once a client owns it (about 15 s,
   the console says "has had no owner" until then). Check its height after that, not at the first sight.
