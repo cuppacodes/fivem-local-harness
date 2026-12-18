@@ -50,8 +50,14 @@ wait_for 'the FiveM launcher' 90 bash -c "$G running | grep -q up" || exit 1
 # join ONLY through the LAN entry, found by its words (Windows OCR), never a fixed spot: the server list around it
 # holds other servers' Connect buttons and its layout changes between FiveM builds
 # Matches "on LAN" only (no other entry has it): at a small window size the OCR dropped the word localhost
-wait_for 'the server browser' 60 bash -c "$G ltext 2>/dev/null | grep -qi 'Connect to.*on LAN'" || exit 1
-$G ltext 2>/dev/null | grep -qi 'Connection failed\|has crashed' && $G lclicktext Close && sleep 2
+# the "Connection failed ... Close" popup (after a crash or a forced quit) dims the page, so the LAN entry can't be read until
+# it is closed; the OCR can miss the word Close, then click its fixed spot: the popup is centred in the window
+browser() {
+  local t; t="$($G ltext 2>/dev/null)"
+  if grep -qi 'Connection failed\|has crashed' <<<"$t"; then $G lclicktext Close >/dev/null 2>&1 || $G lclick 0.5 0.563 >/dev/null; return 1; fi
+  grep -qi 'Connect to.*on LAN' <<<"$t"
+}
+wait_for 'the server browser' 60 browser || exit 1
 $G lclicktext 'on LAN' || exit 1
 wait_for 'joining' "${JOIN_S:-300}" bash -c '[ "$(curl -s --max-time 3 http://127.0.0.1:30120/players.json)" != "[]" ]' || exit 1
 echo "joined: $(players)"
