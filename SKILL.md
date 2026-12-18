@@ -69,8 +69,8 @@ shots, block spawns and change what a screenshot shows. `quiet.sh on` (and `cycl
 budgets to 0, so the game does not generate ambient traffic or peds. Cars and peds already out are left alone.
 `/car`, test NPCs and resource-spawned peds are not population spawns, so they still appear.
 
-- Use `QUIET=0 cycle.sh ...` (or `quiet.sh off`) when the test is about traffic, ambient peds, density settings,
-  scenario peds or police dispatch.
+- Use `QUIET=0 cycle.sh ...` when the test is about traffic, ambient peds, density settings, scenario peds or police
+  dispatch. `quiet.sh off` is not enough in a running session: the population budgets stay at 0 until the next join.
 - It is copied into `<server repo>/resources/[harness]/` and listed in `.git/info/exclude`, so it never shows up in
   `git status` or a commit. It is never in `server.cfg`: a server restart turns it off. `cycle.sh` turns it back on.
 - No streamed assets. `quiet.sh on` replaces the copied resource, so an older copy that deleted cars is removed.
