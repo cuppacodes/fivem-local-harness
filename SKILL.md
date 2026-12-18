@@ -118,6 +118,9 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
   `game.ps1` input does. Like `harness_quiet` it is copied into `[harness]/`, kept out of git, and never in `server.cfg`.
 - It is a raw `lua` hatch on your own game: don't leave it running on a server other people join.
 - A scripted camera from your own test (a phone's prop camera) and `cam orbit` fight each other: `cam off` first.
+- In an MLO, a fixed scripted camera (`cam pos`) a few metres from the player can drop room entities and the exterior
+  beyond the windows: a garden bed looked empty, though it was full from the player's own view. Before you call a prop
+  missing, look again with the gameplay camera (`tp` there, first person) or stand the player at the camera.
 
 ## Restarting resources
 
