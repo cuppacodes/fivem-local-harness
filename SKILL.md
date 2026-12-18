@@ -108,7 +108,7 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 | `dev on\|off` | WHIP developer mode (`SetDeveloperMode`; off after every join and every whip_core restart; the account needs `whip.devtools`). Reply `refused: ...` says why. |
 | `me` | the character as WHIP sees it: charId, name, cash, health, hunger, thirst, dead, whether dev tools are on. Hunger at or below 10 is starvation damage. |
 | `feed` | set hunger and thirst to 100. Same whip stats `nerp_consumables` writes when a meal is finished; no bite animation. |
-| `give <item> [n]` / `revive` | `AddItem` / `RevivePlayer`. A NERP meal is `nerp_consumables_<id>` (catalog id `burger`, `water`, ...). A wrong item name answers `Unknown item "x"`. |
+| `give <item> [n]` / `revive` | `AddItem` / `RevivePlayer`. A NERP meal is `nerp_consumables_<id>` (catalog id `burger`, `water`, ...). A wrong item name answers `Unknown item "x"`. A character that died in an earlier test stays dead for the server (`me` shows `isDead`) while it still walks and teleports: doors and shops then refuse it with no message. Run `me` before a test that presses anything, and `revive` if needed. |
 | `screen [controls]` / `press <words> [:: choice]` | `ReadScreen` / `PressScreen`: the text and clickable controls of whip_core's screens and of any page with `page-tools.js`, and a press as a mouse would. Reads the UI without a screenshot or OCR (developer mode on). A DUI phone screen is not one of those pages. |
 | `errors [n]` / `serrors [n]` | whip_core's client / server error log. Run both before saying a test is clean. |
 | `fps [s]` | `MeasureFrames`: fps, median and worst frame time. |
