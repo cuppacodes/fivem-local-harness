@@ -33,6 +33,10 @@ it out silently). `cycle.sh` takes it itself; `game.ps1` input commands refuse w
 `lock.sh release $HARNESS_OWNER` when done. Player ids aren't fixed: read them from
 `curl -s 127.0.0.1:30120/players.json`.
 
+While anyone holds the lock, no agent opens a visible window on the PC: start helpers hidden (`Start-Process -WindowStyle
+Hidden`). A console in front of the game puts it in the background, where it runs so slowly that a recorded walk took 17
+minutes instead of 4 and was worthless. Before recording or measuring, bring the game to the front and check it stays there.
+
 When the in-game check is finished and this session has no further test queued, run `game.ps1 quitall`.
 The client is what burns the GPU. Leave FiveM and GTA running only while the next check will use them.
 The txAdmin server can stay up.
