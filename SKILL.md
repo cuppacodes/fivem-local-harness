@@ -170,6 +170,8 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
   log's `restart "x"` lines and `Player saved and removed ... (reason: Client crashed)` times.
 - Run `ctl.sh` / `cycle.sh` from the server repo (or set `SERVER_REPO`). Run from the skill's own folder they find
   `resources/` there and copy harness_ctl into the skill repo.
+- A resource moved to another folder within one refresh keeps its old path (`fxmanifest.lua not found`). Take it out, refresh,
+  copy it to the new place, refresh again.
 - `txa.sh ensure_res x` does nothing to a resource that is already running: after editing its files use `refresh_res`
   then `restart_res x`. A manifest change needs the `refresh_res` first.
 - Aim a world prompt with the game camera: `ctl.sh lua "SetGameplayCamRelativeHeading(0.0) SetGameplayCamRelativePitch(-6.0, 1.0) return 1"`
