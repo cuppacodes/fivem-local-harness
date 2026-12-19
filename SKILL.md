@@ -188,6 +188,8 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
 - To make test data a script can't reach through the UI (an owned car, a damaged car), write a throwaway resource under
   `resources/[harness]/` (kept out of git by `ctl.sh on`) with `RegisterCommand(name, fn, false)` and run it with
   `ctl.sh exec`. Restricted commands (`true`) fail with "has no permissions". Delete it when the check is done.
+- A damage test (fire, falls) can leave the character down, and every check after it is then worthless: `god on` straight after,
+  read `isDead` from `ctl.sh me`, and `ctl.sh revive` if true.
 - Night shots look hazy, with halos round every light, on this server: that is `whip_graphics` (WHIP's "look": night grade,
   bigger coronas, glow; it needs Post FX on High). Not the map under test. `/ledambient` is a TOGGLE, and a server can
   start with the look off (`setr whip_graphics_look 0`): check first with
