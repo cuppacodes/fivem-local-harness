@@ -175,6 +175,14 @@ screenshot, error logs, frame rate (`me`, `give`, `revive`, `screen`, `press`, `
 - Client logs: `%APPDATA%\FiveM for GTAV Enhanced\logs\fivem-for-gtav-enhanced.log-*.log`; crash dumps in
   `%APPDATA%\FiveM for GTAV Enhanced\gta5enhanced\crashes\`.
 - Keys go to a NUI page while it has focus: game key mappings don't fire then.
+- `resmon 1` is refused on Enhanced ("Not allowed to execute command"). Open it from the F8 console's Performance menu >
+  Resource Monitor (a toggle; `game.ps1 click 0.066 0.011` then `click 0.072 0.067` at 16:9), close F8, and take
+  screenshots. To scroll to `whip_*`: F8, `move 0.4 0.75`, `wheel -200`, F8.
+- In first person the ped turns back to the camera after a teleport, so the heading given to `tp` is lost: wait, then
+  `SetEntityHeading` and `SetGameplayCamRelativeHeading(0.0)` together.
+- A picture taken right after a teleport into a cold interior can show sky instead of walls: wait about 6 s before
+  calling it a hole.
+- A notification after a key press is gone in about 2 s: screenshot within 1 s.
 - `could not bring the game to the front: no input sent` with a `LogonUI` process running means the PC is locked: nothing
   that needs input (joining, keys, shots) works until it is unlocked. Say so; don't retry in a loop.
 - The same error with no `LogonUI` running can be a Windows notification holding the focus (front window "New notification", `ShellExperienceHost`).
