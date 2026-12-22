@@ -183,6 +183,8 @@ screenshot, error logs, frame rate (`me`, `give`, `revive`, `screen`, `press`, `
 - A picture taken right after a teleport into a cold interior can show sky instead of walls: wait about 6 s before
   calling it a hole.
 - A notification after a key press is gone in about 2 s: screenshot within 1 s.
+- A character wearing a mask fills the middle of every first-person picture with a dark oval: take the mask off for the
+  shots (`SetPedComponentVariation(ped, 1, 0, 0, 0)`, read the old values first) and put it back.
 - `could not bring the game to the front: no input sent` with a `LogonUI` process running means the PC is locked: nothing
   that needs input (joining, keys, shots) works until it is unlocked. Say so; don't retry in a loop.
 - The same error with no `LogonUI` running can be a Windows notification holding the focus (front window "New notification", `ShellExperienceHost`).
