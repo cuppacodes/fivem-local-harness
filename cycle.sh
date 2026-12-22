@@ -12,6 +12,7 @@
 #      traffic, ambient peds or density. Vehicles and NPCs a script spawns are never affected.
 #      It also starts harness_ctl (ctl.sh) so the test can move the player, set the time and weather, place a camera.
 set -uo pipefail
+case "${1:-}" in -h|--help) sed -n 2,13p "$0"; exit 0 ;; esac
 H="$(cd "$(dirname "$0")" && pwd -W)"   # Windows form: also right under MSYS_NO_PATHCONV=1 (needed to type /commands)
 G="powershell -NoProfile -ExecutionPolicy Bypass -File $H/game.ps1"
 REPO="${SERVER_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"   # your server data repo: run from inside it, or set SERVER_REPO
@@ -35,7 +36,9 @@ if [ "${SERVER_RESTART:-0}" = 1 ]; then
   booted() { tail -n +"$((m0 + 1))" "$L" | awk '/Starting resource/{s=1} s && /Server list query/{f=1} END{exit !f}'; }
   wait_for 'server restart' "${BOOT_S:-900}" booted || exit 1
 else
-  for r in "$@"; do bash "$H/txa.sh" ensure_res "$r"; done   # ensure: restarts, or starts a stopped resource (restart fails on one)
+  # refresh first: without it a restart keeps the old fxmanifest file list. ensure restarts, or starts a stopped resource
+  [ $# -eq 0 ] || bash "$H/txa.sh" refresh_res >/dev/null || exit 1
+  for r in "$@"; do bash "$H/txa.sh" ensure_res "$r" || exit 1; done
 fi
 if [ "${QUIET:-1}" = 1 ]; then
   SERVER_REPO="$REPO" bash "$H/quiet.sh" on >/dev/null || exit 1; echo "quiet: ambient traffic and peds off (QUIET=0 keeps them)"

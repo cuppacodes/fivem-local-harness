@@ -7,6 +7,7 @@
 # manifest's data_file lines with the old file list ("Unknown file in resource" / "Failed to load data file" on clients).
 # usage: safe_restart.sh <resource...>     exit 3: someone is on or joining, that resource and the rest not restarted
 set -euo pipefail
+case "${1:-}" in ""|-h|--help) sed -n 2,8p "$0"; exit 2 ;; esac
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${SERVER_REPO:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"   # your server data repo: run from inside it, or set SERVER_REPO
 LOG="${FX_LOG:-$REPO/../default/logs/fxserver.log}"

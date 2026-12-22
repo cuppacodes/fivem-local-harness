@@ -17,7 +17,8 @@ The scripts work without Claude too.
 git clone https://github.com/cuppacodes/fivem-local-harness ~/.claude/skills/fivem-local-harness
 ```
 
-Then put your txAdmin login in `~/.claude/txadmin.local` (line 1 user, line 2 password) and set `FX_LOG` to your
+Then put your txAdmin login in a file `txadmin.local` (line 1 user, line 2 password) on an encrypted volume, set
+`TXA_CRED_DIR` to its folder, and set `FX_LOG` to your
 server's `fxserver.log` if it isn't at the default (see SKILL.md, Setup).
 
 ## Warning

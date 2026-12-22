@@ -9,9 +9,11 @@
     type <text>                      letters / digits / space / . - , as key presses (chat: key T, type /tp 1 2 3, key Enter)
     click <x> <y> [left|right]       x, y in the window's px of a 0-1 fraction (0.5 0.5 = middle) when both <= 1
     move <x> <y>                     the cursor only
-    look <dx> [dy=0]                 turn the game camera: relative mouse movement in mickeys (about 1000 = a half turn at
-                                     default sensitivity; the camera keeps its world heading across teleports)
+    look <dx> [dy=0]                 turn the game camera: relative mouse movement in mickeys (how far depends on the mouse
+                                     sensitivity: measure with ctl.sh where; the camera keeps its world heading across teleports)
     focus                            bring the game window to the front (every command does; input refuses otherwise)
+    wheel <n>                        mouse wheel notches, + up, - down
+    ltext / lclicktext <text>        the launcher's text lines with their centres (OCR) / click the line with that text
     lshot <out.png> / lclick <x> <y> the FiveM launcher window (server browser) instead of the game
     launch                           start FiveM (the server browser; cycle.sh clicks the LAN entry)
     quit / quitall                   end the game only (the launcher stays) / FiveM and the game

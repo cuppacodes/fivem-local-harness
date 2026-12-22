@@ -25,7 +25,7 @@ RegisterNetEvent('harness_ctl:reply', function(rid, text)
     if w and w.target == tostring(source) then pending[rid] = nil; w.p:resolve(tostring(text)) end
 end)
 
--- WHIP's own server exports (references: the fivem-whip skill). Each answers `result` or `false, why`.
+-- WHIP's own server exports (whip_core). Each answers `result` or `false, why`.
 local function whip() return exports.whip_core end
 local function say(ok, why) if ok then return type(ok) == 'string' and ok or 'ok' end return 'refused: ' .. tostring(why) end
 
@@ -52,8 +52,7 @@ local SERVER = {
             hunger = whip():GetStat(tonumber(id), 'hunger'), thirst = whip():GetStat(tonumber(id), 'thirst'),
             devtools = whip():HasDevTools(tonumber(id)), job = p.job })
     end,
-    -- feed: fill hunger and thirst. nerp_consumables writes those same whip stats when a meal is finished;
-    -- this skips the bite animation so a test character is not left starving. `give nerp_consumables_<id>` is the item.
+    -- feed: fill hunger and thirst, the stats a finished meal writes, so a test character is not left starving
     feed = function(_, id)
         local src = tonumber(id)
         for _, name in ipairs({ 'hunger', 'thirst' }) do
