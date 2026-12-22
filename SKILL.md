@@ -146,6 +146,11 @@ On a WHIP server (the `fivem-whip` skill has the names) these use whip_core's ow
   between builds: a fixed-coordinate click can join someone else's server.
 - After a game crash the launcher shows "Connection failed / The game has crashed ... Close": click Close and join
   again; FiveM itself need not restart.
+- "Connection failed / Steam pipe failed to connect" (also in `fivem-launcher*.log` as `Failed to start game`), while Steam
+  runs and is signed in: retrying does not help (seen 3 times with Steam up for a week). `game.ps1 quitall`, then
+  `steam.exe -shutdown` from Steam's folder (never taskkill; not while it downloads or a Steam game runs), start it with
+  `-silent`, wait until `HKCU:\Software\Valve\Steam\ActiveProcess` shows the new pid and `ActiveUser` is not 0, join once.
+- `ctl.sh lua` over about 8 KB (URL-encoded) returns nothing and runs nothing: send long code in pieces into a global, then `load` it.
 - `cycle.sh`'s Play / Spawn positions fit a character screen with a white PLAY pill at about 0.102 0.858 (and a Delete
   button right under it, so it only clicks when `pixel` there is white) and a spawn selector with a white SPAWN HERE
   pill at about 0.115 0.889, measured on 16:9. For another character screen or aspect ratio, check with `shot` and set
