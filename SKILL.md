@@ -174,6 +174,9 @@ screenshot, error logs, frame rate (`me`, `give`, `revive`, `screen`, `press`, `
   maps `x.dat` to `x.dat151.rel` / `x.dat54.rel`).
 - Client logs: `%APPDATA%\FiveM for GTAV Enhanced\logs\fivem-for-gtav-enhanced.log-*.log`; crash dumps in
   `%APPDATA%\FiveM for GTAV Enhanced\gta5enhanced\crashes\`.
+- After ANY crash, first grep the newest client log for `Pool Full` and `Assertion` and put the line in the crash note:
+  it often names the cause by itself. `0xEF7129CB Pool Full, Size == 700` = the script-created objects pool (a test
+  that placed about 700 objects did this).
 - Keys go to a NUI page while it has focus: game key mappings don't fire then.
 - `resmon 1` is refused on Enhanced ("Not allowed to execute command"). Open it from the F8 console's Performance menu >
   Resource Monitor (a toggle; `game.ps1 click 0.066 0.011` then `click 0.072 0.067` at 16:9), close F8, and take
