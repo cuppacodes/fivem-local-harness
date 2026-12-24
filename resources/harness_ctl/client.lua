@@ -385,3 +385,24 @@ AddEventHandler('onResourceStop', function(res)
     FreezeEntityPosition(PlayerPedId(), false)
     for _, e in ipairs(spawned) do if DoesEntityExist(e) then DeleteEntity(e) end end
 end)
+
+-- the game's idle camera takes over after a while without input, also from a scripted camera: it would spoil pictures and frame rates
+CreateThread(function()
+    while true do
+        InvalidateIdleCam()
+        InvalidateVehicleIdleCam()
+        Wait(1000)
+    end
+end)
+
+-- a server's away (AFK) script takes the camera after minutes without input: hold sprint for 1.5 s every 4 minutes, which counts as input
+CreateThread(function()
+    while true do
+        Wait(240000)
+        local stop = GetGameTimer() + 1500
+        while GetGameTimer() < stop do
+            SetControlNormal(0, 21, 1.0)
+            Wait(0)
+        end
+    end
+end)

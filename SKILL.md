@@ -121,9 +121,16 @@ screenshot, error logs, frame rate (`me`, `give`, `revive`, `screen`, `press`, `
   `game.ps1` input does. Like `harness_quiet` it is copied into `[harness]/`, kept out of git, and never in `server.cfg`.
 - It is a raw `lua` hatch on your own game: don't leave it running on a server other people join.
 - A scripted camera from your own test (a phone's prop camera) and `cam orbit` fight each other: `cam off` first.
+- The game's idle camera takes over after some minutes without key presses, even from a scripted camera, and spoils
+  pictures and frame rates. `harness_ctl` switches it off while it runs, and holds sprint for 1.5 s every 4 minutes so
+  a server's away (AFK) script doesn't take the camera or pose the player either. Still read the camera position back after a
+  long measurement, and throw out a run that moved.
 - In an MLO, a fixed scripted camera (`cam pos`) a few metres from the player can drop room entities and the exterior
   beyond the windows: a garden bed looked empty, though it was full from the player's own view. Before you call a prop
   missing, look again with the gameplay camera (`tp` there, first person) or stand the player at the camera.
+- A scripted camera or `tp` that jumps a few metres inside an MLO can show sky and floating doors in a sound room: the game
+  keeps the old room, or the room has not streamed in yet. Before each picture move the camera far off (60 m up), move it
+  back and wait about 6 s. Prove a real fault by walking in with W, first person.
 
 ## Restarting resources
 
@@ -208,3 +215,9 @@ screenshot, error logs, frame rate (`me`, `give`, `revive`, `screen`, `press`, `
 - To make test data a script can't reach through the UI (an owned car, a damaged car), write a throwaway resource under
   `resources/[harness]/` (kept out of git by `ctl.sh on`) with `RegisterCommand(name, fn, false)` and run it with
   `ctl.sh exec`. Restricted commands (`true`) fail with "has no permissions". Delete it when the check is done.
+- `ctl.sh tp` sets the ped's middle, not the feet: give floor height plus 1. At floor height the player can end up under a
+  thin floor and fall out of the map, which looks like a hole in the map.
+- `ctl.sh lua` also URL-decodes `%xx`: `%360.0` arrives broken. Use `math.fmod`.
+- `ctl.sh fps` answers `timeout` at 20 s: measure about 9 s at a time.
+- `resmon 1` is refused in the console on this build. F8 > Performance > Resource Monitor works.
+- A Windows Python that runs `bash` gets WSL's. Pass `C:/Program Files/Git/bin/bash.exe`.
